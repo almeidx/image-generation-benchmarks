@@ -10,7 +10,11 @@ export const napiRsCanvasAdapter = defineCanvasAdapter({
 		const mod = await import("@napi-rs/canvas");
 		return {
 			registerFonts(fonts) {
-				for (const font of fonts) mod.GlobalFonts.register(Buffer.from(font.data));
+				// Faces of one family are told apart by @font-face descriptors only;
+				// without a weight, the face registered last serves every weight.
+				for (const font of fonts) {
+					mod.GlobalFonts.register(Buffer.from(font.data), undefined, { weight: font.weight });
+				}
 			},
 			decodeImage: (png) => mod.loadImage(png),
 			createSurface(width, height, format) {
