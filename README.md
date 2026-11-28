@@ -68,7 +68,7 @@ Two layers, by design:
    `regenerate-baselines` label to the PR (see CI below).
 2. **Cross-library similarity (report-only).** Pairwise pixel diffs within each paradigm group.
    Rasterizers legitimately differ in antialiasing and font rendering, so this never fails CI —
-   but a large divergence (like pureimage's radial-gradient limitation) is surfaced in the
+   but a large divergence (like pureimage skipping the dashed-stroke pass) is surfaced in the
    report and the diff-image gallery.
 
 ## Running locally
