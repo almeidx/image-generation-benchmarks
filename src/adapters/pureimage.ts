@@ -3,9 +3,9 @@ import type { Canvas2D } from "../scenarios/types.ts";
 import { defineCanvasAdapter } from "./canvas.ts";
 
 /**
- * pureimage matches fonts by exact registered name and does not parse weight
- * tokens from the font shorthand, so each weight is registered as its own
- * family and scenario font strings are rewritten to match.
+ * pureimage keys registered fonts by family name alone (a later registration
+ * replaces an earlier one, whatever its weight), so each weight is registered
+ * as its own family and scenario font strings are rewritten to match.
  */
 const registeredName = (family: string, bold: boolean) => (bold ? `${family} Bold` : family);
 
