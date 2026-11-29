@@ -4,8 +4,9 @@
 	"commitMessagePrefix": "deps:",
 	"extends": ["config:recommended", ":pinAllExceptPeerDependencies"],
 	"lockFileMaintenance": {
+		"automerge": true,
 		"enabled": true,
-		"schedule": ["* 0-8 * * 6"],
+		"schedule": ["* 0-8 * * 5"],
 	},
 	"minimumReleaseAge": "1 day",
 	"packageRules": [
@@ -45,6 +46,15 @@
 			"matchUpdateTypes": ["major"],
 			"enabled": false,
 		},
+		{
+			"description": "Automerge patch/minor updates once CI passes",
+			"automerge": true,
+			"matchUpdateTypes": ["patch", "minor"],
+		},
+		{
+			"matchUpdateTypes": ["lockFileMaintenance"],
+			"minimumReleaseAge": null,
+		},
 	],
 	"customManagers": [
 		{
@@ -60,6 +70,6 @@
 	"postUpdateOptions": ["pnpmDedupe"],
 	"prHourlyLimit": 0,
 	"rangeStrategy": "pin",
-	"schedule": ["* 0-8 * * 6"],
+	"schedule": ["* 0-8 * * 5"],
 	"timezone": "Europe/Lisbon",
 }
