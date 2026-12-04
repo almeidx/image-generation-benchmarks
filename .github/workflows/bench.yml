@@ -20,8 +20,8 @@ jobs:
       matrix:
         include:
           - { id: node-22, runtime: node, version: "22.23.5", run: node }
-          - { id: node-24, runtime: node, version: "24.22.3", run: node }
-          - { id: node-26, runtime: node, version: "26.13.1", run: node }
+          - { id: node-24, runtime: node, version: "24.23.0", run: node }
+          - { id: node-26, runtime: node, version: "26.14.0", run: node }
           - { id: bun, runtime: bun, run: bun }
           - { id: deno, runtime: deno, run: deno run -A }
     steps:
