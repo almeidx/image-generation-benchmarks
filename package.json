@@ -24,7 +24,7 @@
 		"@resvg/resvg-wasm": "2.6.2",
 		"@takumi-rs/core": "2.22.1",
 		"@takumi-rs/helpers": "2.22.1",
-		"canvas": "3.2.3",
+		"canvas": "3.2.5",
 		"canvaskit-wasm": "0.42.0",
 		"fast-png": "8.0.0",
 		"mitata": "1.0.34",
