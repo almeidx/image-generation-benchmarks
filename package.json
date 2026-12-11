@@ -36,15 +36,15 @@
 	"devDependencies": {
 		"@types/node": "26.6.11",
 		"@types/react": "19.3.3",
-		"oxfmt": "0.81.0",
-		"oxlint": "1.96.0",
+		"oxfmt": "0.82.0",
+		"oxlint": "1.97.0",
 		"oxlint-tsgolint": "7.0.2009",
 		"typescript": "7.0.2"
 	},
 	"engines": {
 		"node": ">=22"
 	},
-	"packageManager": "pnpm@12.26.0",
+	"packageManager": "pnpm@12.29.0",
 	"trustedDependencies": [
 		"canvas"
 	]
