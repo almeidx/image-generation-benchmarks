@@ -19,9 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: node-22, runtime: node, version: "22.23.5", run: node }
-          - { id: node-24, runtime: node, version: "24.23.0", run: node }
-          - { id: node-26, runtime: node, version: "26.14.0", run: node }
+          - { id: node-22, runtime: node, version: "22.24.0", run: node }
+          - { id: node-24, runtime: node, version: "24.24.0", run: node }
+          - { id: node-26, runtime: node, version: "26.15.0", run: node }
           - { id: bun, runtime: bun, run: bun }
           - { id: deno, runtime: deno, run: deno run -A }
     steps:
@@ -48,7 +48,7 @@ jobs:
         if: matrix.runtime == 'deno'
         uses: denoland/setup-deno@v2.0.5
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
 
       - name: Install dependencies (pnpm)
         if: matrix.runtime == 'node'
