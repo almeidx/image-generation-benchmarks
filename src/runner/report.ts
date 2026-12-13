@@ -2,9 +2,13 @@
  * Aggregates per-runtime result JSONs into RESULTS.md and site data. Usage:
  *   node src/runner/report.ts [--results dir] [--out RESULTS.md]
  *
- * Reads every bench result (<runtime>.json) and validation file
- * (validation-<runtime>.json) in the results directory, which in CI is the
- * merged artifact download from all matrix jobs.
+ * Reads every bench result (<runtime>.json, or a rounds.json from rounds.ts,
+ * merged per runtime) and validation file (validation-<runtime>.json) in the
+ * results directory.
+ *
+ * Columns are only comparable when every runtime was measured on the same
+ * machine — in CI, one job runs them all in interleaved rounds. The report
+ * says so when its inputs came from different machines.
  */
 import { cp, mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -42,9 +46,22 @@ const lines: string[] = [];
 lines.push("# Benchmark results");
 lines.push("");
 const sha = process.env.GITHUB_SHA?.slice(0, 7);
+const cpus = [...new Set(benchFiles.map((f) => f.platform.cpu))];
+const roundCounts = [...new Set(benchFiles.map((f) => f.rounds ?? 1))];
 lines.push(
-	`Generated ${new Date().toISOString()}${sha ? ` · commit \`${sha}\`` : ""} · ${benchFiles[0]!.platform.os} ${benchFiles[0]!.platform.arch} · ${benchFiles[0]!.platform.cpu}`,
+	`Generated ${new Date().toISOString()}${sha ? ` · commit \`${sha}\`` : ""} · ${benchFiles[0]!.platform.os} ${benchFiles[0]!.platform.arch} · ${cpus.join(" / ")}`,
 );
+if (cpus.length > 1) {
+	lines.push("");
+	lines.push(
+		"> ⚠️ These runs were measured on different machines. Compare libraries within one runtime column only — differences between columns include the hardware.",
+	);
+} else if (roundCounts.length === 1 && roundCounts[0]! > 1) {
+	lines.push("");
+	lines.push(
+		`All runtimes were measured on the same machine in ${roundCounts[0]} interleaved rounds (each runtime once per round, in rotating order), so columns are directly comparable.`,
+	);
+}
 if (benchFiles.some((f) => f.quick)) {
 	lines.push("");
 	lines.push("> ⚠️ Includes quick-mode runs (reduced sample counts) — treat numbers as indicative only.");

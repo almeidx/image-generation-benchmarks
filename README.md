@@ -94,14 +94,25 @@ deno install --allow-scripts && deno run -A src/runner/bench.ts --quick
 
 Useful flags: `--adapters napi-rs-canvas,takumi`, `--scenarios og-card`, `--out file.json`.
 
+To compare runtimes (or two checkouts) fairly on one machine, run them in interleaved rounds
+and report on the result:
+
+```sh
+node src/runner/rounds.ts --rounds 3 --out results/rounds.json --arm . --arm .=bun
+pnpm report
+```
+
 ## CI
 
-- **`bench.yml`** (push to main / manual / **weekly**): matrix over Node 22/24/26, Bun, and Deno
-  on ubuntu-latest. Each job benchmarks, validates against baselines, and uploads artifacts; a
-  report job aggregates everything into `RESULTS.md` (also the job summary) and site data; a
-  deploy job publishes the dashboard to Cloudflare Workers (when `CLOUDFLARE_API_TOKEN` /
-  `CLOUDFLARE_ACCOUNT_ID` secrets are configured). The weekly schedule keeps the published
-  dashboard fresh even with no merges to main.
+- **`bench.yml`** (push to main / manual / **weekly**): benchmarks Node 22/24/26, Bun, and Deno
+  in **one job on one runner**, in three interleaved rounds (`src/runner/rounds.ts`: every
+  runtime once per round, in rotating order), so the dashboard's runtime columns compare
+  runtimes rather than whichever VM each one happened to draw. The job then validates every
+  runtime against the baselines and uploads artifacts; a report job merges the rounds into
+  `RESULTS.md` (also the job summary) and site data; a deploy job publishes the dashboard to
+  Cloudflare Workers (when `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` secrets are
+  configured). The weekly schedule keeps the published dashboard fresh even with no merges to
+  main; a newer push cancels a run still in progress.
 - **`pr-bench.yml`** (pull requests): benchmarks base and head on the same runner (quick mode)
   and posts a sticky comment with the diff, isolating the effect of the change. Quick-mode
   numbers are noisy, so the delta is computed on the **median** and only flagged 🚀/⚠️ when it
