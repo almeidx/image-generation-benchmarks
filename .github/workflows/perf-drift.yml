@@ -6,7 +6,8 @@ name: Performance drift
 #
 # This job measures main against a pinned reference commit — the SHA in
 # baselines/perf-reference — with BOTH sides benchmarked in this one job on this
-# one runner. Nothing is compared against numbers stored from an earlier run:
+# one runner, in interleaved rounds (the same procedure as the PR benchmark).
+# Nothing is compared against numbers stored from an earlier run:
 # GitHub-hosted runners differ by 1.6x between CPU models, so a time from one
 # job says nothing about a time from another.
 #
@@ -64,19 +65,17 @@ jobs:
         working-directory: ${{ runner.temp }}/reference
         run: pnpm install --frozen-lockfile
 
-      - name: Bench reference
-        working-directory: ${{ runner.temp }}/reference
-        run: node src/runner/bench.ts --quick --out /tmp/reference.json
-
-      - name: Bench main
-        run: node src/runner/bench.ts --quick --out /tmp/main.json
+      - name: Bench reference and main (interleaved rounds)
+        run: |
+          node src/runner/rounds.ts --quick --rounds 5 --out /tmp/rounds.json \
+            --arm "$RUNNER_TEMP/reference" --arm .
 
       # Tighter than the PR comment's ±15%, so several merges that each stayed
       # under the PR threshold are still caught once they add up.
       - name: Build drift report
         id: compare
         run: |
-          node src/runner/compare.ts /tmp/reference.json /tmp/main.json \
+          node src/runner/compare.ts /tmp/rounds.json \
             --out /tmp/drift.md \
             --threshold 0.10 \
             --title "Performance drift: main vs reference" \

@@ -20,8 +20,8 @@ jobs:
       # Base lives outside the workspace on purpose: oxlint/oxfmt walk the whole
       # workspace, and base's .oxlintrc.json (options.typeAware) fails oxlint's
       # nested-config parsing — typeAware is root-config-only since oxlint 1.87.
-      # Both run on the same machine so the hardware is controlled and the
-      # diff reflects the code/dependency change.
+      # Both are benchmarked in this job, on this runner, in interleaved rounds,
+      # so the diff reflects the code/dependency change and not the hardware.
       - uses: actions/checkout@v7.0.1
 
       - name: Check out base commit
@@ -51,29 +51,24 @@ jobs:
       - name: Check formatting
         run: pnpm fmt:check
 
-      - name: Bench head
-        run: node src/runner/bench.ts --quick --out /tmp/head.json
+      - name: Install base dependencies
+        working-directory: ${{ runner.temp }}/base
+        run: pnpm install --frozen-lockfile
 
-      - name: Bench base
+      # Five rounds, each a fresh base process and a fresh head process, with
+      # the order alternating. Running all of head and then all of base put
+      # six minutes between the two measurements of any one benchmark, and
+      # whole library blocks drifted together on PRs that touched nothing.
+      - name: Bench base and head (interleaved rounds)
         run: |
-          if [ -f "$RUNNER_TEMP/base/src/runner/bench.ts" ]; then
-            cd "$RUNNER_TEMP/base"
-            # Fall back to npm for base commits that predate the pnpm switch.
-            if [ -f pnpm-lock.yaml ]; then
-              pnpm install --frozen-lockfile
-            else
-              npm ci
-            fi
-            node src/runner/bench.ts --quick --out /tmp/base.json
-          else
-            echo "base has no benchmark runner — reporting head-only numbers"
-          fi
+          node src/runner/rounds.ts --quick --rounds 5 --out /tmp/rounds.json \
+            --arm "$RUNNER_TEMP/base" --arm .
 
       - name: Validate head against baselines
         run: node src/runner/validate.ts
 
       - name: Build comparison comment
-        run: node src/runner/compare.ts /tmp/base.json /tmp/head.json --out /tmp/comment.md
+        run: node src/runner/compare.ts /tmp/rounds.json --out /tmp/comment.md
 
       - name: Post sticky PR comment
         uses: marocchino/sticky-pull-request-comment@v3.0.5

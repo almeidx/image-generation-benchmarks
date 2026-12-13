@@ -3,8 +3,8 @@
  *   node src/runner/bench.ts [--quick] [--adapters a,b] [--scenarios x,y] [--out file]
  *
  * Full mode uses mitata for rigorous steady-state sampling; --quick uses a
- * short fixed-sample loop intended for PR smoke comparisons (both sides of an
- * A/B run must use the same mode).
+ * short time-boxed loop intended for A/B comparisons, where rounds.ts runs it
+ * several times per side (both sides must use the same mode).
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -16,22 +16,28 @@ import { comboName, type BenchEntry, type BenchResultFile, type BenchStats } fro
 import { detectRuntime, runtimeId } from "../runtime.ts";
 import { prepare, type Combo } from "./prepare.ts";
 
-/** Quick-mode defaults. More samples than a smoke test needs, because the PR
- * A/B comment compares medians and gates on measured noise: a steadier
- * estimate directly reduces false "regressions" on unrelated PRs. */
-const QUICK_WARMUP = 5;
-const QUICK_SAMPLES = 30;
+/**
+ * Quick mode is time-boxed per benchmark, not count-boxed. A fixed count gave
+ * a 0.05 ms benchmark a few milliseconds of measurement in total — over before
+ * the JIT had settled, which made the sub-millisecond benchmarks the main
+ * source of phantom regressions — while spending minutes on a 3 s one.
+ */
+const QUICK_WARMUP_MS = 250;
+const QUICK_SAMPLE_MS = 300;
+const QUICK_MIN_SAMPLES = 3;
 
-async function quickStats(combo: Combo, samples: number, warmup: number): Promise<BenchStats> {
-	for (let i = 0; i < warmup; i++) {
+async function quickStats(combo: Combo): Promise<BenchStats> {
+	const warmupEnd = performance.now() + QUICK_WARMUP_MS;
+	do {
 		await combo.render();
-	}
+	} while (performance.now() < warmupEnd);
 	const samplesNs: number[] = [];
-	for (let i = 0; i < samples; i++) {
+	const sampleEnd = performance.now() + QUICK_SAMPLE_MS;
+	do {
 		const t0 = performance.now();
 		await combo.render();
 		samplesNs.push((performance.now() - t0) * 1e6);
-	}
+	} while (samplesNs.length < QUICK_MIN_SAMPLES || performance.now() < sampleEnd);
 	samplesNs.sort((a, b) => a - b);
 	const at = (q: number) => samplesNs[Math.floor(q * (samplesNs.length - 1))] as number;
 	return {
@@ -52,8 +58,6 @@ const { values } = parseArgs({
 		adapters: { type: "string" },
 		scenarios: { type: "string" },
 		out: { type: "string" },
-		samples: { type: "string" },
-		warmup: { type: "string" },
 	},
 });
 const runtime = detectRuntime();
@@ -89,23 +93,13 @@ const entry = (combo: Combo, stats: BenchStats): BenchEntry => ({
 });
 
 if (values.quick) {
-	const samples = values.samples === undefined ? QUICK_SAMPLES : Number(values.samples);
-	const warmup = values.warmup === undefined ? QUICK_WARMUP : Number(values.warmup);
-	// A bad --samples/--warmup (empty, non-numeric, negative, fractional) would
-	// otherwise silently yield NaN stats.
-	if (!Number.isInteger(samples) || samples < 1) {
-		console.error(`--samples must be a positive integer (got ${JSON.stringify(values.samples)})`);
-		process.exit(1);
-	}
-	if (!Number.isInteger(warmup) || warmup < 0) {
-		console.error(`--warmup must be a non-negative integer (got ${JSON.stringify(values.warmup)})`);
-		process.exit(1);
-	}
-	console.log(`quick mode: ${warmup} warmup + ${samples} samples per combination`);
+	console.log(
+		`quick mode: per combination, ≥${QUICK_WARMUP_MS} ms warmup, then ≥${QUICK_SAMPLE_MS} ms and ≥${QUICK_MIN_SAMPLES} samples`,
+	);
 	for (const combo of prepared.combos) {
-		const stats = await quickStats(combo, samples, warmup);
+		const stats = await quickStats(combo);
 		entries.push(entry(combo, stats));
-		console.log(`${comboName(combo)}: ${(stats.avgNs / 1e6).toFixed(2)} ms avg`);
+		console.log(`${comboName(combo)}: ${(stats.p50Ns / 1e6).toFixed(2)} ms median over ${stats.samples} samples`);
 	}
 } else {
 	const lookup = new Map<string, Combo>();

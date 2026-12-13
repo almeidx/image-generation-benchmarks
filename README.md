@@ -98,8 +98,13 @@ To compare runtimes (or two checkouts) fairly on one machine, run them in interl
 and report on the result:
 
 ```sh
+# runtimes: one checkout, several runtimes
 node src/runner/rounds.ts --rounds 3 --out results/rounds.json --arm . --arm .=bun
 pnpm report
+
+# A/B: two checkouts (base first), same runtime
+node src/runner/rounds.ts --quick --rounds 5 --out /tmp/rounds.json --arm ../base --arm .
+pnpm compare /tmp/rounds.json
 ```
 
 ## CI
@@ -114,16 +119,21 @@ pnpm report
   configured). The weekly schedule keeps the published dashboard fresh even with no merges to
   main; a newer push cancels a run still in progress.
 - **`pr-bench.yml`** (pull requests): benchmarks base and head on the same runner (quick mode)
-  and posts a sticky comment with the diff, isolating the effect of the change. Quick-mode
-  numbers are noisy, so the delta is computed on the **median** and only flagged 🚀/⚠️ when it
-  clears both ±15% _and_ the benchmarks' own measured jitter — so unrelated PRs (dependency
-  bumps that don't touch rendering) stop surfacing phantom regressions. Library version bumps
-  and support changes are called out. The comment updates in place on each push.
+  and posts a sticky comment with the diff, isolating the effect of the change. The two are
+  measured in five interleaved rounds — each round a fresh base process and a fresh head
+  process, in alternating order — so every benchmark's base and head samples are taken close
+  together in time, and one unlucky process is one round of five. Each round gives a head/base
+  ratio per benchmark; the comment reports the **median ratio** and the range across rounds, and
+  only flags 🚀/⚠️ when the median clears ±15% _and_ every round moved in the same direction —
+  so unrelated PRs (dependency bumps that don't touch rendering) stop surfacing phantom
+  regressions. Library version bumps and support changes are called out. The comment updates
+  in place on each push.
 - **`perf-drift.yml`** (**weekly**, or manual `workflow_dispatch`): the PR comment only ever
   compares against the PR's immediate parent, so a small regression that merges becomes the new
   normal and hides; over many merges that drift compounds invisibly. This job benchmarks main
   against a pinned reference commit (the SHA in `baselines/perf-reference`) with both sides
-  measured in the same job on the same runner, and flags anything beyond ±10%. Drift opens or
+  measured in the same job on the same runner, in the same interleaved rounds as the PR
+  benchmark, and flags anything beyond ±10% that every round agrees on. Drift opens or
   updates a single `perf-drift` issue; a clean run closes it. Both sides run under main's Node
   version, so a Node upgrade is not part of this signal. To re-bless — accept the current
   performance as the new normal — point the file at a newer main commit in a reviewed PR:
