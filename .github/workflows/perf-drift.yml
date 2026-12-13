@@ -1,0 +1,109 @@
+name: Performance drift
+
+# Weekly check for slow regressions on main. The PR benchmark only ever compares
+# a PR against its immediate parent, so a small regression that merges becomes
+# the new normal and hides; over many merges that compounds invisibly.
+#
+# This job measures main against a pinned reference commit — the SHA in
+# baselines/perf-reference — with BOTH sides benchmarked in this one job on this
+# one runner. Nothing is compared against numbers stored from an earlier run:
+# GitHub-hosted runners differ by 1.6x between CPU models, so a time from one
+# job says nothing about a time from another.
+#
+# Drift beyond the threshold opens (or updates) a single `perf-drift` issue; a
+# clean run closes it. To re-bless — accept the current performance as the new
+# normal — point baselines/perf-reference at a newer main commit in a PR:
+#   git rev-parse origin/main > baselines/perf-reference
+
+on:
+  schedule:
+    - cron: "0 6 * * 6" # Saturdays 06:00 UTC, after Friday's Renovate merges
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: perf-drift
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    name: main vs reference
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # The reference lives outside the workspace for the same reason the PR
+      # benchmark's base checkout does: tooling walks the whole workspace.
+      - name: Check out reference commit
+        id: reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(tr -d '[:space:]' < baselines/perf-reference)"
+          gh repo clone "${{ github.repository }}" "$RUNNER_TEMP/reference" -- --no-checkout --depth 1
+          git -C "$RUNNER_TEMP/reference" fetch --quiet --depth 1 origin "$sha"
+          git -C "$RUNNER_TEMP/reference" checkout --quiet "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@v6.1.1
+
+      # Both sides run under main's Node version, so this isolates code and
+      # dependency changes; a Node upgrade is not part of the signal.
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies (main)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install dependencies (reference)
+        working-directory: ${{ runner.temp }}/reference
+        run: pnpm install --frozen-lockfile
+
+      - name: Bench reference
+        working-directory: ${{ runner.temp }}/reference
+        run: node src/runner/bench.ts --quick --out /tmp/reference.json
+
+      - name: Bench main
+        run: node src/runner/bench.ts --quick --out /tmp/main.json
+
+      # Tighter than the PR comment's ±15%, so several merges that each stayed
+      # under the PR threshold are still caught once they add up.
+      - name: Build drift report
+        id: compare
+        run: |
+          node src/runner/compare.ts /tmp/reference.json /tmp/main.json \
+            --out /tmp/drift.md \
+            --threshold 0.10 \
+            --title "Performance drift: main vs reference" \
+            --base-label reference \
+            --head-label main
+          {
+            echo
+            echo "Reference \`${{ steps.reference.outputs.sha }}\` → main \`${{ github.sha }}\` · [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+            echo
+            echo "If the shift is real and accepted, re-bless by pointing \`baselines/perf-reference\` at a newer main commit in a PR. This issue is updated by each run and closed by the first clean one."
+          } >> /tmp/drift.md
+          cat /tmp/drift.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open, update, or close the drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLAGGED: ${{ steps.compare.outputs.flagged }}
+        run: |
+          gh label create perf-drift --force --color D93F0B \
+            --description "Weekly drift check: main vs the pinned perf reference"
+          existing="$(gh issue list --label perf-drift --state open --json number --jq '.[0].number // empty')"
+          if [ "$FLAGGED" -gt 0 ]; then
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --body-file /tmp/drift.md
+            else
+              gh issue create --title "Performance drift vs reference" --label perf-drift --body-file /tmp/drift.md
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "No drift beyond the threshold in the [latest run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+          fi

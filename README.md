@@ -103,33 +103,31 @@ Useful flags: `--adapters napi-rs-canvas,takumi`, `--scenarios og-card`, `--out 
   `CLOUDFLARE_ACCOUNT_ID` secrets are configured). The weekly schedule keeps the published
   dashboard fresh even with no merges to main.
 - **`pr-bench.yml`** (pull requests): benchmarks base and head on the same runner (quick mode)
-  and posts a sticky comment with the diff. Two signals, kept separate:
-  - **This PR (base → head, same runner).** Isolates the effect of the change. Quick-mode
-    numbers are noisy, so the delta is computed on the **median** and only flagged 🚀/⚠️ when it
-    clears both ±15% _and_ the benchmarks' own measured jitter — so unrelated PRs (dependency
-    bumps that don't touch rendering) stop surfacing phantom regressions. Library version bumps
-    and support changes are called out.
-  - **Drift vs committed baseline** (advisory). Same-runner A/B only ever compares against the
-    PR's immediate parent, so a small regression that merges becomes the new reference and hides;
-    over many merges that drift compounds invisibly. Head is therefore also compared against
-    `baselines/perf.json`, a fixed reference that only moves when it's deliberately re-blessed.
-    Cross-run, so it uses a wider ±25% band. Omitted until the baseline is first generated.
-
-  The comment updates in place on each push.
-
-- **`perf-baseline.yml`** (manual `workflow_dispatch`, or **monthly**): regenerates
-  `baselines/perf.json` on a GitHub-hosted `ubuntu-latest` runner — the same hardware class the PR
-  job compares against, so it can't be produced from a faster local machine — and opens a
-  reviewable PR. Re-bless it when a performance shift is real and understood, exactly like
-  regenerating the pixel baselines. The monthly schedule is a safety net so the drift reference
-  never silently goes stale; the PR is never merged unreviewed.
+  and posts a sticky comment with the diff, isolating the effect of the change. Quick-mode
+  numbers are noisy, so the delta is computed on the **median** and only flagged 🚀/⚠️ when it
+  clears both ±15% _and_ the benchmarks' own measured jitter — so unrelated PRs (dependency
+  bumps that don't touch rendering) stop surfacing phantom regressions. Library version bumps
+  and support changes are called out. The comment updates in place on each push.
+- **`perf-drift.yml`** (**weekly**, or manual `workflow_dispatch`): the PR comment only ever
+  compares against the PR's immediate parent, so a small regression that merges becomes the new
+  normal and hides; over many merges that drift compounds invisibly. This job benchmarks main
+  against a pinned reference commit (the SHA in `baselines/perf-reference`) with both sides
+  measured in the same job on the same runner, and flags anything beyond ±10%. Drift opens or
+  updates a single `perf-drift` issue; a clean run closes it. Both sides run under main's Node
+  version, so a Node upgrade is not part of this signal. To re-bless — accept the current
+  performance as the new normal — point the file at a newer main commit in a reviewed PR:
+  `git rev-parse origin/main > baselines/perf-reference`.
 - **`regenerate-baselines.yml`** (add the **`regenerate-baselines` label** to a PR): the one
   manual step that used to block self-running. When a PR changes rendering, `validate` fails and
   the pixel baselines have to be regenerated on linux + node. Label the PR and this regenerates
-  the pixel baselines _and_ refreshes `baselines/perf.json` on the runner, pushes them to the PR
-  branch, and comments with exactly which renders changed (diff images uploaded as the
-  `baseline-diffs` artifact). You review the rendering diff and merge — nothing to hand-crank.
-  Same-repo branches only (a fork's token can't push back).
+  the pixel baselines on the runner, pushes them to the PR branch, and comments with exactly
+  which renders changed (diff images uploaded as the `baseline-diffs` artifact). You review the
+  rendering diff and merge — nothing to hand-crank. Same-repo branches only (a fork's token
+  can't push back).
+
+No time is ever compared with a time from a different job: GitHub-hosted runners land on
+different CPU models (a 1.6× spread has been observed for the same benchmark), so every
+comparison above is between two things measured in one job on one machine.
 
 ## Adding a library or scenario
 

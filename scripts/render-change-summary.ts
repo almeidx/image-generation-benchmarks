@@ -37,9 +37,7 @@ lines.push(
 lines.push("");
 
 if (changed.length === 0 && missing.length === 0) {
-	lines.push(
-		"No per-library pixel baseline changed — rendering still matches the committed baselines. The perf baseline was refreshed to keep the drift reference current with this branch.",
-	);
+	lines.push("No per-library pixel baseline changed — rendering still matches the committed baselines.");
 } else {
 	if (changed.length > 0) {
 		lines.push("**Rendering changed vs the previous committed baselines:**");
@@ -60,7 +58,7 @@ if (changed.length === 0 && missing.length === 0) {
 		lines.push("");
 	}
 	lines.push(
-		"⚠️ **Review the diff images** (attached to the workflow run as the `baseline-diffs` artifact) to confirm the rendering change is expected before merging. The perf baseline was refreshed too.",
+		"⚠️ **Review the diff images** (attached to the workflow run as the `baseline-diffs` artifact) to confirm the rendering change is expected before merging.",
 	);
 }
 lines.push("");

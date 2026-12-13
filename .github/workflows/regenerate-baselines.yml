@@ -4,9 +4,9 @@ name: Regenerate baselines
 # changes rendering, `validate` fails and someone has to regenerate the pixel
 # baselines on linux + node and commit them. Add the `regenerate-baselines`
 # label to a PR and this does exactly that on the runner — regenerates the pixel
-# baselines *and* refreshes baselines/perf.json, pushes them to the PR branch,
-# and comments with what changed — so you review the rendering diff and merge,
-# nothing to hand-crank. You stay the gate; this only does the mechanical work.
+# baselines, pushes them to the PR branch, and comments with what changed — so
+# you review the rendering diff and merge, nothing to hand-crank. You stay the
+# gate; this only does the mechanical work.
 
 on:
   pull_request:
@@ -62,9 +62,6 @@ jobs:
 
       - name: Regenerate pixel baselines
         run: pnpm baselines:update
-
-      - name: Refresh performance baseline
-        run: pnpm perf:baseline
 
       - name: Commit and push
         run: |

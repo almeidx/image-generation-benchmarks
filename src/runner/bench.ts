@@ -18,8 +18,7 @@ import { prepare, type Combo } from "./prepare.ts";
 
 /** Quick-mode defaults. More samples than a smoke test needs, because the PR
  * A/B comment compares medians and gates on measured noise: a steadier
- * estimate directly reduces false "regressions" on unrelated PRs. The
- * perf-baseline workflow overrides these upward for an even stabler reference. */
+ * estimate directly reduces false "regressions" on unrelated PRs. */
 const QUICK_WARMUP = 5;
 const QUICK_SAMPLES = 30;
 
@@ -93,7 +92,7 @@ if (values.quick) {
 	const samples = values.samples === undefined ? QUICK_SAMPLES : Number(values.samples);
 	const warmup = values.warmup === undefined ? QUICK_WARMUP : Number(values.warmup);
 	// A bad --samples/--warmup (empty, non-numeric, negative, fractional) would
-	// otherwise silently yield NaN stats; these are user inputs on perf-baseline.yml.
+	// otherwise silently yield NaN stats.
 	if (!Number.isInteger(samples) || samples < 1) {
 		console.error(`--samples must be a positive integer (got ${JSON.stringify(values.samples)})`);
 		process.exit(1);
