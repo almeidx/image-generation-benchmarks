@@ -17,8 +17,9 @@
  * and their range is the measured noise: a benchmark is flagged only when the
  * median clears the threshold AND every round moved in the same direction. A
  * real change shifts every round; a noisy neighbour or one unlucky process
- * does not. The number of flagged benchmarks is written to $GITHUB_OUTPUT as
- * `flagged` when running in Actions.
+ * does not. When running in Actions, the number of flagged benchmarks is
+ * written to $GITHUB_OUTPUT as `flagged`, and how many of them got slower as
+ * `regressions`.
  */
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
@@ -181,7 +182,8 @@ lines.push("</details>");
 lines.push("");
 
 if (process.env.GITHUB_OUTPUT) {
-	await appendFile(process.env.GITHUB_OUTPUT, `flagged=${flagged.length}\n`);
+	const regressions = flagged.filter((r) => r.delta > 0).length;
+	await appendFile(process.env.GITHUB_OUTPUT, `flagged=${flagged.length}\nregressions=${regressions}\n`);
 }
 
 const output = lines.join("\n");

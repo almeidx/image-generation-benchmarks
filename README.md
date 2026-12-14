@@ -129,7 +129,9 @@ pnpm compare /tmp/rounds.json
   only flags 🚀/⚠️ when the median clears ±15% _and_ every round moved in the same direction —
   so unrelated PRs (dependency bumps that don't touch rendering) stop surfacing phantom
   regressions. Library version bumps and support changes are called out. The comment updates
-  in place on each push.
+  in place on each push. A flagged ⚠️ regression **fails the job**, which holds the PR — and
+  Renovate's automerge — for a human. To accept it, add the **`perf-accepted` label** and
+  re-run the failed job.
 - **`perf-drift.yml`** (**weekly**, or manual `workflow_dispatch`): the PR comment only ever
   compares against the PR's immediate parent, so a small regression that merges becomes the new
   normal and hides; over many merges that drift compounds invisibly. This job benchmarks main

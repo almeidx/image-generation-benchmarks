@@ -81,10 +81,37 @@ jobs:
         run: node src/runner/validate.ts
 
       - name: Build comparison comment
+        id: compare
         run: node src/runner/compare.ts /tmp/rounds.json --out /tmp/comment.md
+
+      # A regression that every round agrees on holds the PR for a human. This
+      # job is a required check, so failing it also stops automerge. The
+      # `perf-accepted` label lifts the hold; labels are read live, not from the
+      # event payload, so adding the label and re-running this job is enough.
+      - name: Decide whether to hold the PR
+        id: hold
+        if: steps.compare.outputs.regressions != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          labels="$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name')"
+          if grep -qx perf-accepted <<< "$labels"; then
+            note='✅ The regressions above were accepted with the `perf-accepted` label.'
+          else
+            note='⛔ **This PR is on hold** because of the regressions above. If they are expected, add the `perf-accepted` label and re-run the failed job.'
+            echo "held=true" >> "$GITHUB_OUTPUT"
+          fi
+          printf '\n%s\n' "$note" >> /tmp/comment.md
 
       - name: Post sticky PR comment
         uses: marocchino/sticky-pull-request-comment@v3.0.5
         with:
           header: benchmark-comparison
           path: /tmp/comment.md
+
+      - name: Hold flagged regressions for review
+        if: steps.hold.outputs.held == 'true'
+        run: |
+          echo "::error::${{ steps.compare.outputs.regressions }} benchmark(s) regressed in every round. Add the perf-accepted label and re-run this job to accept."
+          exit 1
