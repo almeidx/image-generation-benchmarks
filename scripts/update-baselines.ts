@@ -1,6 +1,6 @@
 /**
  * Regenerates the committed per-library baseline PNGs. Run on Linux x64
- * (ubuntu-latest equivalent) with Node so baselines match what CI renders:
+ * (the image the workflows pin) with Node so baselines match what CI renders:
  *   pnpm baselines:update
  */
 import { mkdir, writeFile } from "node:fs/promises";

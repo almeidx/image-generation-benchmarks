@@ -152,7 +152,9 @@ pnpm compare /tmp/rounds.json
 
 No time is ever compared with a time from a different job: GitHub-hosted runners land on
 different CPU models (a 1.6× spread has been observed for the same benchmark), so every
-comparison above is between two things measured in one job on one machine.
+comparison above is between two things measured in one job on one machine. Every job pins its
+runner image (`ubuntu-26.04`) instead of `ubuntu-latest`, so moving to a new image is a
+reviewed change and not a silent shift in the numbers.
 
 ## Adding a library or scenario
 

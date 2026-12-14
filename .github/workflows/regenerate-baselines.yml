@@ -28,7 +28,7 @@ jobs:
     if: >-
       github.event.label.name == 'regenerate-baselines' &&
       github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       # Check out the merge commit (refs/pull/N/merge) rather than head.ref:
       # renovate branches are often behind main, and regenerating against a
@@ -63,7 +63,11 @@ jobs:
       - name: Regenerate pixel baselines
         run: pnpm baselines:update
 
+      # The branch name is attacker-influenced text: pass it through the
+      # environment, never interpolate it into the script.
       - name: Commit and push
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -72,7 +76,7 @@ jobs:
             echo "No baseline changes to commit."
           else
             git commit -m "chore: regenerate baselines"
-            git push origin HEAD:${{ github.event.pull_request.head.ref }}
+            git push origin "HEAD:$HEAD_REF"
           fi
 
       - name: Upload diff images

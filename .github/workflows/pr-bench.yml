@@ -14,7 +14,7 @@ concurrency:
 jobs:
   compare:
     name: A/B benchmark (base vs head)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       # Head (the PR merge commit) in the default path, base in $RUNNER_TEMP/base.
       # Base lives outside the workspace on purpose: oxlint/oxfmt walk the whole

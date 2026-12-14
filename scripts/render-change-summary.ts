@@ -31,9 +31,7 @@ const missing = validations.flatMap((v) => v.missingBaselines.map((m) => ({ runt
 const lines: string[] = [];
 lines.push("## 🎨 Baseline regeneration");
 lines.push("");
-lines.push(
-	"Regenerated on `ubuntu-latest` (linux + node — the canonical rendering platform) and pushed to this branch.",
-);
+lines.push("Regenerated on the CI runner (linux + node — the canonical rendering platform) and pushed to this branch.");
 lines.push("");
 
 if (changed.length === 0 && missing.length === 0) {
