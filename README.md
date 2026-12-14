@@ -115,9 +115,9 @@ pnpm compare /tmp/rounds.json
   runtimes rather than whichever VM each one happened to draw. The job then validates every
   runtime against the baselines and uploads artifacts; a report job merges the rounds into
   `RESULTS.md` (also the job summary) and site data; a deploy job publishes the dashboard to
-  Cloudflare Workers (when `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` secrets are
-  configured). The weekly schedule keeps the published dashboard fresh even with no merges to
-  main; a newer push cancels a run still in progress.
+  GitHub Pages at <https://almeidx.github.io/image-generation-benchmarks/>. The weekly schedule
+  keeps the published dashboard fresh even with no merges to main; a newer push cancels a run
+  still in progress.
 - **`pr-bench.yml`** (pull requests): benchmarks base and head on the same runner (quick mode)
   and posts a sticky comment with the diff, isolating the effect of the change. The two are
   measured in five interleaved rounds — each round a fresh base process and a fresh head
