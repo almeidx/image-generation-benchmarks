@@ -25,19 +25,36 @@ jobs:
       - uses: actions/checkout@v7.0.1
 
       - name: Check out base commit
+        id: base
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh repo clone "${{ github.repository }}" "$RUNNER_TEMP/base" -- --no-checkout --depth 1
           git -C "$RUNNER_TEMP/base" fetch --quiet --depth 1 origin "${{ github.event.pull_request.base.sha }}"
           git -C "$RUNNER_TEMP/base" checkout --quiet "${{ github.event.pull_request.base.sha }}"
+          echo "node=$(tr -d '[:space:]' < "$RUNNER_TEMP/base/.node-version")" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/action-setup@v6.1.1
 
-      - uses: actions/setup-node@v7.2.0
+      # Each side runs under the Node version its own checkout pins, so a PR
+      # that bumps .node-version shows what the new Node does to performance.
+      # When the versions match, both paths point at the same binary.
+      - name: Setup Node.js (base)
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ steps.base.outputs.node }}
+      - run: echo "NODE_BASE=$(command -v node)" >> "$GITHUB_ENV"
+
+      - name: Install base dependencies
+        working-directory: ${{ runner.temp }}/base
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Node.js (head)
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
+      - run: echo "NODE_HEAD=$(command -v node)" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -51,10 +68,6 @@ jobs:
       - name: Check formatting
         run: pnpm fmt:check
 
-      - name: Install base dependencies
-        working-directory: ${{ runner.temp }}/base
-        run: pnpm install --frozen-lockfile
-
       # Five rounds, each a fresh base process and a fresh head process, with
       # the order alternating. Running all of head and then all of base put
       # six minutes between the two measurements of any one benchmark, and
@@ -62,7 +75,7 @@ jobs:
       - name: Bench base and head (interleaved rounds)
         run: |
           node src/runner/rounds.ts --quick --rounds 5 --out /tmp/rounds.json \
-            --arm "$RUNNER_TEMP/base" --arm .
+            --arm "$RUNNER_TEMP/base=$NODE_BASE" --arm ".=$NODE_HEAD"
 
       - name: Validate head against baselines
         run: node src/runner/validate.ts

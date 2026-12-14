@@ -48,27 +48,36 @@ jobs:
           git -C "$RUNNER_TEMP/reference" fetch --quiet --depth 1 origin "$sha"
           git -C "$RUNNER_TEMP/reference" checkout --quiet "$sha"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "node=$(tr -d '[:space:]' < "$RUNNER_TEMP/reference/.node-version")" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/action-setup@v6.1.1
 
-      # Both sides run under main's Node version, so this isolates code and
-      # dependency changes; a Node upgrade is not part of the signal.
-      - uses: actions/setup-node@v7.2.0
+      # Each side runs under the Node version its own commit pins, so drift
+      # caused by Node upgrades since the reference is part of the signal.
+      - name: Setup Node.js (reference)
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version-file: .node-version
-          cache: pnpm
-
-      - name: Install dependencies (main)
-        run: pnpm install --frozen-lockfile
+          node-version: ${{ steps.reference.outputs.node }}
+      - run: echo "NODE_REFERENCE=$(command -v node)" >> "$GITHUB_ENV"
 
       - name: Install dependencies (reference)
         working-directory: ${{ runner.temp }}/reference
         run: pnpm install --frozen-lockfile
 
+      - name: Setup Node.js (main)
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: echo "NODE_MAIN=$(command -v node)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies (main)
+        run: pnpm install --frozen-lockfile
+
       - name: Bench reference and main (interleaved rounds)
         run: |
           node src/runner/rounds.ts --quick --rounds 5 --out /tmp/rounds.json \
-            --arm "$RUNNER_TEMP/reference" --arm .
+            --arm "$RUNNER_TEMP/reference=$NODE_REFERENCE" --arm ".=$NODE_MAIN"
 
       # Tighter than the PR comment's ±15%, so several merges that each stayed
       # under the PR threshold are still caught once they add up.

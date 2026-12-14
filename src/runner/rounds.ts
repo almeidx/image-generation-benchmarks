@@ -6,9 +6,10 @@
  *     --arm <dir>[=<runtime command>] --arm <dir>[=<runtime command>] ...
  *
  * An arm is a checkout plus the runtime that runs it; the command defaults to
- * the runtime running this script. Two checkouts under one runtime is an A/B
- * of two commits; one checkout under several runtimes is a runtime comparison:
- *   --arm /tmp/base --arm .
+ * the runtime running this script. Two checkouts, each under the runtime it
+ * pins, is an A/B of two commits; one checkout under several runtimes is a
+ * runtime comparison:
+ *   --arm /tmp/base=/opt/node24.23/bin/node --arm .=/opt/node24.24/bin/node
  *   --arm .=/opt/node22/bin/node --arm ../bun=bun --arm "../deno=deno run -A"
  *
  * Every round runs each arm once, in a fresh process, and the starting arm

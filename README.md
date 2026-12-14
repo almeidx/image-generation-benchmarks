@@ -122,7 +122,9 @@ pnpm compare /tmp/rounds.json
   and posts a sticky comment with the diff, isolating the effect of the change. The two are
   measured in five interleaved rounds — each round a fresh base process and a fresh head
   process, in alternating order — so every benchmark's base and head samples are taken close
-  together in time, and one unlucky process is one round of five. Each round gives a head/base
+  together in time, and one unlucky process is one round of five. Each side runs under the
+  Node version its own `.node-version` pins, so a Node bump is measured like any other change
+  (Bun and Deno only run on the dashboard). Each round gives a head/base
   ratio per benchmark; the comment reports the **median ratio** and the range across rounds, and
   only flags 🚀/⚠️ when the median clears ±15% _and_ every round moved in the same direction —
   so unrelated PRs (dependency bumps that don't touch rendering) stop surfacing phantom
@@ -134,8 +136,8 @@ pnpm compare /tmp/rounds.json
   against a pinned reference commit (the SHA in `baselines/perf-reference`) with both sides
   measured in the same job on the same runner, in the same interleaved rounds as the PR
   benchmark, and flags anything beyond ±10% that every round agrees on. Drift opens or
-  updates a single `perf-drift` issue; a clean run closes it. Both sides run under main's Node
-  version, so a Node upgrade is not part of this signal. To re-bless — accept the current
+  updates a single `perf-drift` issue; a clean run closes it. Each side runs under the Node
+  version its own commit pins, so Node upgrades are part of the signal. To re-bless — accept the current
   performance as the new normal — point the file at a newer main commit in a reviewed PR:
   `git rev-parse origin/main > baselines/perf-reference`.
 - **`regenerate-baselines.yml`** (add the **`regenerate-baselines` label** to a PR): the one

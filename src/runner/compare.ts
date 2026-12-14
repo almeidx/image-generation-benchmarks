@@ -6,7 +6,8 @@
  *     [--threshold 0.15] [--title text] [--base-label base] [--head-label head]
  *
  * Both arms were measured in the same job on the same runner, in interleaved
- * rounds — never against numbers stored from another run: GitHub-hosted
+ * rounds, each under the runtime its own checkout pins (a runtime bump is part
+ * of the change) — never against numbers stored from another run: GitHub-hosted
  * runners differ by 1.6x between CPU models, so a time from one job says
  * nothing about a time from another. The two callers are the PR comment (PR
  * base vs head) and the weekly drift check (pinned reference commit vs main).
@@ -110,12 +111,14 @@ const pctOf = (delta: number) => `${delta > 0 ? "+" : ""}${(delta * 100).toFixed
 const [baseTitle, headTitle] = [baseLabel, headLabel].map((label) => label.charAt(0).toUpperCase() + label.slice(1));
 const thresholdPct = `±${+(threshold * 100).toFixed(1)}%`;
 const roundCount = file.rounds.length;
+const baseRuntime = runtimeLabel(base.runtime);
+const headRuntime = runtimeLabel(head.runtime);
 
 const lines: string[] = [];
 lines.push(`## 📊 ${values.title}`);
 lines.push("");
 lines.push(
-	`Runtime: ${runtimeLabel(head.runtime)} · ${head.platform.cpu}${head.quick ? " · quick mode" : ""} · ${baseLabel} and ${headLabel} measured on this one runner in ${roundCount} interleaved round${roundCount === 1 ? "" : "s"}`,
+	`Runtime: ${baseRuntime === headRuntime ? headRuntime : `**${baseRuntime} → ${headRuntime}**`} · ${head.platform.cpu}${head.quick ? " · quick mode" : ""} · ${baseLabel} and ${headLabel} measured on this one runner in ${roundCount} interleaved round${roundCount === 1 ? "" : "s"}`,
 );
 lines.push("");
 
