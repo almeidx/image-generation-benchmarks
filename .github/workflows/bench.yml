@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 
-# The bench job takes most of an hour; a newer push to main supersedes it.
+# The bench job takes over an hour; a newer push to main supersedes it.
 concurrency:
   group: bench-${{ github.ref }}
   cancel-in-progress: true

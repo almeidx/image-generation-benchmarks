@@ -25,7 +25,7 @@ import {
 	type ValidationResultFile,
 } from "../results.ts";
 import { detectRuntime, runtimeId } from "../runtime.ts";
-import { prepare } from "./prepare.ts";
+import { isEncoded, prepare } from "./prepare.ts";
 
 /** Fraction of pixels allowed to differ from the committed baseline. */
 const BASELINE_THRESHOLD = 0.005;
@@ -115,12 +115,13 @@ const prepared = await prepare({
 	scenarios: cliArgs.scenarios?.split(","),
 	formats: ["png"],
 });
+const combos = prepared.combos.filter(isEncoded);
 
 const baselines: BaselineComparison[] = [];
 const crossLibrary: CrossLibComparison[] = [];
 const missingBaselines: { adapter: string; scenario: string }[] = [];
 
-for (const { adapter, scenario, output } of prepared.combos) {
+for (const { adapter, scenario, output } of combos) {
 	let baseline: Uint8Array;
 	try {
 		baseline = await readFile(baselinePath(adapter, scenario));
@@ -146,9 +147,9 @@ for (const { adapter, scenario, output } of prepared.combos) {
 	console.log(`${pass ? "ok  " : "FAIL"} ${adapter}/${scenario}: ${(result.ratio * 100).toFixed(3)}% differs`);
 }
 
-const scenarioNames = [...new Set(prepared.combos.map((c) => c.scenario))];
+const scenarioNames = [...new Set(combos.map((c) => c.scenario))];
 for (const scenario of scenarioNames) {
-	const group = prepared.combos.filter((c) => c.scenario === scenario);
+	const group = combos.filter((c) => c.scenario === scenario);
 	for (let i = 0; i < group.length; i++) {
 		for (let j = i + 1; j < group.length; j++) {
 			const a = group[i]!;

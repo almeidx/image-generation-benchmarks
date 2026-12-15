@@ -6,6 +6,7 @@ const REPO_URL = "https://github.com/almeidx/image-generation-benchmarks";
 const $ = (id) => document.getElementById(id);
 const ms = (ns) => ns / 1e6;
 const fmtMs = (ns) => (ms(ns) >= 100 ? ms(ns).toFixed(0) : ms(ns).toPrecision(3)) + " ms";
+const fmtBytes = (bytes) => (bytes >= 1e5 ? (bytes / 1000).toFixed(0) : (bytes / 1000).toPrecision(3)) + " kB";
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 function barOptions(x, stacked = false) {
@@ -93,20 +94,22 @@ function renderBench() {
 		const vals = rows.map((r) => r.cells[i]?.stats.avgNs).filter((v) => v !== undefined);
 		return vals.length ? Math.min(...vals) : undefined;
 	});
+	// Sizes come from the one run the report picked; a raw frame has none.
+	const sized = rows.some((row) => row.cells[data.sizeRun]?.bytes !== undefined);
 	$("bench-table").innerHTML = `
     <table>
-      <thead><tr><th>Library</th>${data.runs.map((r) => `<th>${runtimeLabel(r)}</th>`).join("")}</tr></thead>
+      <thead><tr><th>Library</th>${data.runs.map((r) => `<th>${runtimeLabel(r)}</th>`).join("")}${sized ? "<th>Output size</th>" : ""}</tr></thead>
       <tbody>${rows
-				.map(
-					(row) =>
-						`<tr><td>${row.adapter}</td>${row.cells
-							.map((cell, i) =>
-								cell
-									? `<td class="${cell.stats.avgNs === best[i] ? "best" : ""}">${fmtMs(cell.stats.avgNs)}</td>`
-									: "<td>—</td>",
-							)
-							.join("")}</tr>`,
-				)
+				.map((row) => {
+					const bytes = row.cells[data.sizeRun]?.bytes;
+					return `<tr><td>${row.adapter}</td>${row.cells
+						.map((cell, i) =>
+							cell
+								? `<td class="${cell.stats.avgNs === best[i] ? "best" : ""}">${fmtMs(cell.stats.avgNs)}</td>`
+								: "<td>—</td>",
+						)
+						.join("")}${sized ? `<td>${bytes === undefined ? "—" : fmtBytes(bytes)}</td>` : ""}</tr>`;
+				})
 				.join("")}</tbody>
     </table>`;
 

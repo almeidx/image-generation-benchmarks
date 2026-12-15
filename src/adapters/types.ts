@@ -8,7 +8,7 @@ export interface RenderOptions {
 }
 
 export interface Renderer<K extends AdapterKind, F extends OutputFormat> {
-	/** The benchmarked unit: scenario input -> encoded image bytes. */
+	/** The benchmarked unit: scenario input -> image bytes, encoded unless `format` is `raw`. */
 	render(scenario: ScenarioFor<K>, format: F, options: RenderOptions): Promise<Uint8Array>;
 }
 
@@ -31,7 +31,7 @@ export interface Adapter<K extends AdapterKind = AdapterKind, F extends OutputFo
 	kind: K;
 	/** npm package whose version is reported. */
 	packageName: string;
-	/** Formats the library claims to encode; the harness verifies each by sniffing the output. */
+	/** Formats the library claims to produce; the harness verifies each: magic number, or frame size for `raw`. */
 	formats: readonly F[];
 	/**
 	 * Loads the library via dynamic `import()`, so import cost is measured and a

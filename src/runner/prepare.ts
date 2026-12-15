@@ -2,9 +2,9 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { adapters } from "../adapters/index.ts";
 import type { Adapter, RenderOptions, Renderer } from "../adapters/types.ts";
-import { sniffFormat, type OutputFormat } from "../formats.ts";
+import { sniffFormat, type EncodedFormat, type OutputFormat } from "../formats.ts";
 import { repoRoot } from "../layout.ts";
-import type { ComboId, LibraryInfo, UnsupportedEntry } from "../results.ts";
+import type { LibraryInfo, UnsupportedEntry } from "../results.ts";
 import { scenarios } from "../scenarios/index.ts";
 import type { AdapterKind, Scenario, ScenarioFor } from "../scenarios/types.ts";
 import { loadAssets } from "./load-assets.ts";
@@ -12,13 +12,24 @@ import { loadAssets } from "./load-assets.ts";
 /** Identical encode settings for every library. */
 const renderOptions: RenderOptions = { quality: 80 };
 
-export interface Combo extends ComboId {
+interface ComboBase {
+	adapter: string;
+	scenario: string;
 	kind: Adapter["kind"];
-	/** One timed unit of work: render + encode. */
+	/** One timed unit of work: render, then encode unless the format is `raw`. */
 	render(): Promise<Uint8Array>;
+}
+
+export type EncodedCombo = ComboBase & {
+	format: EncodedFormat;
 	/** Output bytes from the preflight render. */
 	output: Uint8Array;
-}
+};
+
+/** A raw frame is megabytes of pixels nothing reads back, so it is not kept. */
+export type Combo = EncodedCombo | (ComboBase & { format: "raw" });
+
+export const isEncoded = (combo: Combo): combo is EncodedCombo => combo.format !== "raw";
 
 export interface Prepared {
 	libraries: Record<string, LibraryInfo>;
@@ -45,9 +56,10 @@ function implementing<K extends AdapterKind>(kind: K) {
 
 /**
  * Sets up every adapter (recording cold-start phase timings), then preflights
- * each adapter x scenario x format combination once. Combinations that throw
- * or encode a different format than requested are recorded as unsupported
- * instead of failing the run: feature gaps are findings, not errors.
+ * each adapter x scenario x format combination once. Combinations that throw,
+ * encode a different format than requested, or return a raw frame of the wrong
+ * size are recorded as unsupported instead of failing the run: feature gaps
+ * are findings, not errors.
  */
 export async function prepare(filter?: {
 	adapters?: string[];
@@ -84,15 +96,22 @@ export async function prepare(filter?: {
 		for (const scenario of supported) {
 			for (const format of adapter.formats) {
 				if (filter?.formats && !filter.formats.includes(format)) continue;
-				const id = { adapter: adapter.name, scenario: scenario.name, format };
+				const id = { adapter: adapter.name, scenario: scenario.name };
 				const render = () => renderer.render(scenario, format, renderOptions);
 				try {
 					const output = await render();
-					const actual = sniffFormat(output);
-					if (actual !== format) throw new Error(`encoder produced ${actual ?? "unrecognized bytes"}, not ${format}`);
-					combos.push({ ...id, kind: adapter.kind, render, output });
+					const combo = { ...id, kind: adapter.kind, render };
+					if (format === "raw") {
+						const frame = scenario.width * scenario.height * 4;
+						if (output.length !== frame) throw new Error(`raw frame is ${output.length} bytes, not ${frame}`);
+						combos.push({ ...combo, format });
+					} else {
+						const actual = sniffFormat(output);
+						if (actual !== format) throw new Error(`encoder produced ${actual ?? "unrecognized bytes"}, not ${format}`);
+						combos.push({ ...combo, format, output });
+					}
 				} catch (error) {
-					unsupported.push({ ...id, reason: String(error).split("\n")[0] ?? "unknown" });
+					unsupported.push({ ...id, format, reason: String(error).split("\n")[0] ?? "unknown" });
 				}
 			}
 		}

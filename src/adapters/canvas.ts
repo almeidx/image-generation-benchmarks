@@ -3,7 +3,7 @@ import type { OutputFormat } from "../formats.ts";
 import type { Canvas2D } from "../scenarios/types.ts";
 import type { Adapter } from "./types.ts";
 
-/** Paints one frame via `paint` on a cleared canvas of the surface's size, then encodes it. */
+/** Paints one frame via `paint` on a cleared canvas of the surface's size, then returns it in the surface's format. */
 type CanvasSurface = (paint: (ctx: Canvas2D) => void, quality: number) => Promise<Uint8Array>;
 
 interface CanvasBackend<F extends OutputFormat> {

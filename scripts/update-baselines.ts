@@ -6,7 +6,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { baselinePath, repoRoot } from "../src/layout.ts";
-import { prepare } from "../src/runner/prepare.ts";
+import { isEncoded, prepare } from "../src/runner/prepare.ts";
 import { detectRuntime } from "../src/runtime.ts";
 
 const runtime = detectRuntime();
@@ -18,7 +18,7 @@ if (runtime.name !== "node" || process.platform !== "linux") {
 
 const prepared = await prepare({ formats: ["png"] });
 
-for (const combo of prepared.combos) {
+for (const combo of prepared.combos.filter(isEncoded)) {
 	const file = baselinePath(combo.adapter, combo.scenario);
 	await mkdir(path.dirname(file), { recursive: true });
 	await writeFile(file, combo.output);

@@ -25,6 +25,7 @@
 				"pureimage",
 				"@takumi-rs/core",
 				"@takumi-rs/helpers",
+				"@takumi-rs/wasm",
 				"satori",
 				"@resvg/resvg-js",
 				"@resvg/resvg-wasm",

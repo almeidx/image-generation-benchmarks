@@ -52,7 +52,7 @@ async function collectStream(write: (stream: PassThrough) => Promise<unknown>): 
 export const pureimageAdapter = defineCanvasAdapter({
 	name: "pureimage",
 	packageName: "pureimage",
-	formats: ["png", "jpeg"],
+	formats: ["png", "jpeg", "raw"],
 
 	async import() {
 		const mod = await import("pureimage");
@@ -68,6 +68,7 @@ export const pureimageAdapter = defineCanvasAdapter({
 				const ctx = rewriteFonts(bitmap.getContext("2d") as unknown as Canvas2D);
 				return (paint, quality) => {
 					withoutRasterizerNoise(() => paint(ctx));
+					if (format === "raw") return Promise.resolve(bitmap.data);
 					return collectStream((stream) =>
 						format === "png" ? mod.encodePNGToStream(bitmap, stream) : mod.encodeJPEGToStream(bitmap, stream, quality),
 					);

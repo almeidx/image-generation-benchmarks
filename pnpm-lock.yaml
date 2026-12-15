@@ -200,6 +200,9 @@ importers:
       '@takumi-rs/helpers':
         specifier: 2.22.1
         version: 2.22.1
+      '@takumi-rs/wasm':
+        specifier: 2.22.1
+        version: 2.22.1(csstype@3.2.4)
       canvas:
         specifier: 3.2.5
         version: 3.2.5
@@ -799,6 +802,15 @@ packages:
       preact:
         optional: true
       react:
+        optional: true
+
+  '@takumi-rs/wasm@2.22.1':
+    resolution: {integrity: sha512-d8mr3rpgZ48eTx0kesx8BKVXvDoxtu4Hl3t+2w71tM8mikR/IXPDatTs/t2nOxFWRWCvQaOKwkGfIAqDmi7yVw==}
+    engines: {node: '>=20.19'}
+    peerDependencies:
+      csstype: '*'
+    peerDependenciesMeta:
+      csstype:
         optional: true
 
   '@types/node@26.6.11':
@@ -1556,6 +1568,15 @@ snapshots:
       - react
 
   '@takumi-rs/helpers@2.22.1': {}
+
+  '@takumi-rs/wasm@2.22.1(csstype@3.2.4)':
+    dependencies:
+      '@takumi-rs/helpers': 2.22.1
+    optionalDependencies:
+      csstype: 3.2.4
+    transitivePeerDependencies:
+      - preact
+      - react
 
   '@types/node@26.6.11':
     dependencies:

@@ -14,9 +14,10 @@ export function el(type: string, props: Record<string, unknown>, ...children: El
 }
 
 /**
- * Rounded rectangle path with quadratic-curve corners. roundRect/arcTo are
- * not universally implemented, and arc()-based corners render with artifacts
- * in pureimage; quadratic beziers behave identically in every library.
+ * Rounded rectangle path with quadratic-curve corners. roundRect is missing
+ * from the canvaskit-wasm canvas2d emulation, and arc()-based corners render
+ * with artifacts in pureimage; quadratic beziers behave identically in every
+ * library.
  */
 export function roundedRectPath(ctx: Canvas2D, x: number, y: number, w: number, h: number, r: number): void {
 	const radius = Math.min(r, w / 2, h / 2);

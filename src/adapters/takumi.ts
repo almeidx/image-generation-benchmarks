@@ -1,81 +1,90 @@
 import { buildImages, IMAGE_NAMES } from "../assets.ts";
-import type { ElementChild } from "../scenarios/types.ts";
 import type { Adapter } from "./types.ts";
 
-// Structural type: @takumi-rs/core's published d.ts uses extensionless
-// relative imports that don't resolve under moduleResolution nodenext.
-interface Renderer {
+type TakumiFormat = "png" | "jpeg" | "webp" | "svg" | "raw";
+
+interface SourceOptions {
+	width: number;
+	height: number;
+	css: unknown[];
+	images: { src: string; data: Uint8Array }[];
+}
+
+// Structural: the native and WebAssembly packages each export their own
+// Renderer class, the same shape under two unrelated types. Their `render`
+// and `renderSvg` are overloaded, so each class is cast to this one.
+interface TakumiRenderer {
 	registerFont(font: { data: Uint8Array; weight: number }): Promise<unknown>;
 	render(
 		node: unknown,
-		options: {
-			width: number;
-			height: number;
-			format: string;
-			quality?: number;
-			css?: string[];
-			images?: ImageSource[];
+		options: SourceOptions & ({ format: "png" | "raw" } | { format: "jpeg" | "webp"; quality: number }),
+	): Promise<Uint8Array>;
+	renderSvg(node: unknown, options: SourceOptions): Promise<string>;
+}
+type TakumiRendererClass = new () => TakumiRenderer;
+
+function defineTakumiAdapter<F extends TakumiFormat>(spec: {
+	name: string;
+	packageName: string;
+	formats: readonly F[];
+	importRenderer(): Promise<TakumiRendererClass>;
+}): Adapter<"declarative", F> {
+	return {
+		name: spec.name,
+		kind: "declarative",
+		packageName: spec.packageName,
+		formats: spec.formats,
+
+		async import() {
+			const Renderer = await spec.importRenderer();
+			const { fromJsx } = await import("@takumi-rs/helpers/jsx");
+			const renderer = new Renderer();
+			const encoder = new TextEncoder();
+			return {
+				async registerFonts(fonts) {
+					for (const font of fonts) await renderer.registerFont({ data: font.data, weight: font.weight });
+					return {
+						async loadImages(pngs) {
+							const srcs = await buildImages((name) => `bench://${name}`);
+							// Takumi takes encoded images with each render and decodes one the
+							// first time a render draws it, keeping the pixels for the next.
+							const images = IMAGE_NAMES.map((name) => ({ src: srcs[name], data: pngs[name] }));
+							return {
+								async render(scenario, format, { quality }) {
+									// Takumi renders a node tree; turning the element into one is what
+									// its `render(<jsx />)` entry point does first, so it is timed.
+									const { node, css } = await fromJsx(scenario.declarative(srcs) as never);
+									const source = { width: scenario.width, height: scenario.height, css, images };
+									if (format === "svg") return encoder.encode(await renderer.renderSvg(node, source));
+									if (format === "png" || format === "raw") return renderer.render(node, { ...source, format });
+									return renderer.render(node, { ...source, format, quality });
+								},
+							};
+						},
+					};
+				},
+			};
 		},
-	): Promise<Buffer>;
-}
-type FromJsx = (element: unknown) => Promise<{ node: unknown; css: string[] }>;
-type ImageSource = { src: string; data: Uint8Array };
-
-function collectSrcs(child: ElementChild | ElementChild[] | undefined, into: Set<unknown>): Set<unknown> {
-	if (Array.isArray(child)) {
-		for (const c of child) collectSrcs(c, into);
-	} else if (child !== null && typeof child === "object") {
-		into.add(child.props.src);
-		collectSrcs(child.props.children, into);
-	}
-	return into;
+	};
 }
 
-export const takumiAdapter: Adapter<"declarative", "png" | "jpeg" | "webp"> = {
+/** Takumi as a native addon. */
+export const takumiAdapter = defineTakumiAdapter({
 	name: "takumi",
-	kind: "declarative",
 	packageName: "@takumi-rs/core",
-	formats: ["png", "jpeg", "webp"],
+	formats: ["png", "jpeg", "webp", "svg", "raw"],
+	importRenderer: async () => (await import("@takumi-rs/core")).Renderer as unknown as TakumiRendererClass,
+});
 
-	async import() {
-		const core = await import("@takumi-rs/core");
-		const fromJsx = (await import("@takumi-rs/helpers/jsx")).fromJsx as FromJsx;
-		const renderer = new (core.Renderer as unknown as new () => Renderer)();
-		return {
-			async registerFonts(fonts) {
-				for (const font of fonts) await renderer.registerFont({ data: font.data, weight: font.weight });
-				return {
-					async loadImages(pngs) {
-						const srcs = await buildImages((name) => `bench://${name}`);
-						const sources: ImageSource[] = IMAGE_NAMES.map((name) => ({ src: srcs[name], data: pngs[name] }));
-						// Takumi decodes every image it is given on each render, so each scenario
-						// gets only the ones its element references, resolved once.
-						const scenarioImages = new Map<string, ImageSource[] | undefined>();
-						return {
-							async render(scenario, format, { quality }) {
-								// The element -> node conversion is part of takumi's real pipeline, so it
-								// is intentionally inside the timed region.
-								const element = scenario.declarative(srcs);
-								const { node, css } = await fromJsx(element);
-								if (!scenarioImages.has(scenario.name)) {
-									const used = collectSrcs(element, new Set());
-									const images = sources.filter((source) => used.has(source.src));
-									scenarioImages.set(scenario.name, images.length > 0 ? images : undefined);
-								}
-								const buf = await renderer.render(node, {
-									width: scenario.width,
-									height: scenario.height,
-									format,
-									quality,
-									css,
-									images: scenarioImages.get(scenario.name),
-								});
-								return Uint8Array.from(buf);
-							},
-						};
-					},
-				};
-			},
-		};
-	},
-};
+/**
+ * Takumi compiled to WebAssembly, for where a native addon cannot load (edge
+ * runtimes, browsers). Its WebP encoder is lossless only and ignores
+ * `quality`, so WebP is left out: it could not use the shared encode settings.
+ */
+export const takumiWasmAdapter = defineTakumiAdapter({
+	name: "takumi-wasm",
+	packageName: "@takumi-rs/wasm",
+	formats: ["png", "jpeg", "svg", "raw"],
+	// The `node` entry reads the .wasm file next to it and instantiates it on import.
+	importRenderer: async () => (await import("@takumi-rs/wasm/node")).Renderer as unknown as TakumiRendererClass,
+});

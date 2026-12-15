@@ -35,6 +35,8 @@ export interface ComboId {
 
 export interface BenchEntry extends ComboId {
 	stats: BenchStats;
+	/** Size of the rendered output. Absent in results from a checkout that predates it. */
+	bytes?: number;
 }
 
 export interface UnsupportedEntry extends ComboId {
@@ -95,6 +97,11 @@ export function comboName(combo: ComboId): string {
 export function formatMs(ns: number): string {
 	const ms = ns / 1e6;
 	return `${ms >= 100 ? ms.toFixed(0) : ms.toPrecision(3)} ms`;
+}
+
+export function formatBytes(bytes: number): string {
+	const kb = bytes / 1000;
+	return `${kb >= 100 ? kb.toFixed(0) : kb.toPrecision(3)} kB`;
 }
 
 export function isMissingFile(error: unknown): boolean {

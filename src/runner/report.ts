@@ -14,7 +14,7 @@ import { cp, mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { outputsDir, resultsDir, siteDir } from "../layout.ts";
-import { formatMs, isMissingFile, readResultFiles } from "../results.ts";
+import { formatBytes, formatMs, isMissingFile, readResultFiles } from "../results.ts";
 import { runtimeLabel, type RuntimeInfo } from "../runtime.ts";
 
 const { values: cliArgs } = parseArgs({
@@ -111,7 +111,7 @@ for (const f of benchFiles) {
 lines.push("## Benchmarks");
 lines.push("");
 lines.push(
-	"Mean time per render+encode (operations/second in parentheses). Lower is better; the fastest library per column is bold.",
+	"Mean time per render+encode (operations/second in parentheses). Lower is better; the fastest library per column is bold. `raw` is the library's unencoded frame, so it times the drawing with no encoder behind it.",
 );
 lines.push("");
 for (const scenario of allScenarios) {
@@ -143,6 +143,40 @@ for (const scenario of allScenarios) {
 			});
 			lines.push(`| ${row.adapter} | ${cells.join(" | ")} |`);
 		}
+		lines.push("");
+	}
+}
+
+// Sizes come from one run: the newest Node, the runtime the gallery shows.
+const sizeRun = benchFiles.findLast((f) => f.runtime.name === "node") ?? benchFiles[0]!;
+const sizeFormats = allFormats.filter((format) =>
+	sizeRun.benchmarks.some((b) => b.format === format && b.bytes !== undefined),
+);
+if (sizeFormats.length > 0) {
+	lines.push("## Output size");
+	lines.push("");
+	lines.push(
+		`Bytes each library produced for the same picture (${fileLabel(sizeRun)}). Libraries default to different compression effort, and some dither gradients, so a faster encode is often a larger file: read the timings above together with these.`,
+	);
+	lines.push("");
+	for (const scenario of allScenarios) {
+		lines.push(`<details><summary>${scenario}</summary>`);
+		lines.push("");
+		lines.push(`| Library | ${sizeFormats.join(" | ")} |`);
+		lines.push(`| --- | ${sizeFormats.map(() => "---").join(" | ")} |`);
+		for (const adapter of allAdapters) {
+			const cells = sizeFormats.map(
+				(format) =>
+					sizeRun.benchmarks.find((b) => b.adapter === adapter && b.scenario === scenario && b.format === format)
+						?.bytes,
+			);
+			if (cells.every((bytes) => bytes === undefined)) continue;
+			lines.push(
+				`| ${adapter} | ${cells.map((bytes) => (bytes === undefined ? "—" : formatBytes(bytes))).join(" | ")} |`,
+			);
+		}
+		lines.push("");
+		lines.push("</details>");
 		lines.push("");
 	}
 }
@@ -225,6 +259,7 @@ await writeFile(
 			generated: new Date().toISOString(),
 			commit: process.env.GITHUB_SHA ?? null,
 			runs: benchFiles,
+			sizeRun: benchFiles.indexOf(sizeRun),
 			validations: validationFiles,
 		},
 		null,

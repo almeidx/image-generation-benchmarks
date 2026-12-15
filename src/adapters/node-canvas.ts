@@ -4,7 +4,7 @@ import { defineCanvasAdapter } from "./canvas.ts";
 interface NodeCanvas {
 	getContext(kind: "2d"): unknown;
 	toBuffer(cb: (err: Error | null, buf: Buffer) => void, mime: string, cfg?: { quality?: number }): void;
-	toBuffer(): Buffer;
+	toBuffer(mime?: "raw"): Buffer;
 }
 
 function encodeAsync(canvas: NodeCanvas, mime: string, cfg?: { quality?: number }): Promise<Buffer> {
@@ -16,7 +16,7 @@ function encodeAsync(canvas: NodeCanvas, mime: string, cfg?: { quality?: number 
 export const nodeCanvasAdapter = defineCanvasAdapter({
 	name: "node-canvas",
 	packageName: "canvas",
-	formats: ["png", "jpeg", "svg"],
+	formats: ["png", "jpeg", "svg", "raw"],
 
 	async import() {
 		const mod = await import("canvas");
@@ -45,6 +45,7 @@ export const nodeCanvasAdapter = defineCanvasAdapter({
 				const mime = `image/${format}`;
 				return (paint, quality) => {
 					paint(ctx);
+					if (format === "raw") return Promise.resolve(canvas.toBuffer("raw"));
 					return format === "png" ? encodeAsync(canvas, mime) : encodeAsync(canvas, mime, { quality: quality / 100 });
 				};
 			},

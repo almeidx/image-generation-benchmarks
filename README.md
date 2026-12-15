@@ -9,36 +9,60 @@ most portable across runtimes, or fewest native dependencies.
 
 ## Candidates
 
-| Library                                                                                     | Paradigm              | Engine               | Encodes               |
-| ------------------------------------------------------------------------------------------- | --------------------- | -------------------- | --------------------- |
-| [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas)                                   | Canvas API            | Skia (native, N-API) | png, jpeg, webp, avif |
-| [skia-canvas](https://github.com/samizdatco/skia-canvas)                                    | Canvas API            | Skia (native, N-API) | png, jpeg, webp, svg  |
-| [canvas](https://github.com/Automattic/node-canvas) (node-canvas)                           | Canvas API            | Cairo (native)       | png, jpeg, svg        |
-| [canvaskit-wasm](https://www.npmjs.com/package/canvaskit-wasm)                              | Canvas API            | Skia (WebAssembly)   | png\*                 |
-| [pureimage](https://github.com/joshmarinacci/node-pureimage)                                | Canvas API            | Pure JavaScript      | png, jpeg             |
-| [takumi](https://github.com/kane50613/takumi) (@takumi-rs/core)                             | Declarative (JSX/CSS) | Rust (N-API)         | png, jpeg, webp       |
-| [satori](https://github.com/vercel/satori) + [resvg-js](https://github.com/yisibl/resvg-js) | Declarative (JSX/CSS) | Yoga + resvg         | png, svg              |
+| Library                                                                                     | Paradigm              | Engine                     | Encodes                    |
+| ------------------------------------------------------------------------------------------- | --------------------- | -------------------------- | -------------------------- |
+| [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas)                                   | Canvas API            | Skia (native, N-API)       | png, jpeg, webp, avif, svg |
+| [skia-canvas](https://github.com/samizdatco/skia-canvas)                                    | Canvas API            | Skia (native, N-API)       | png, jpeg, webp, svg       |
+| [canvas](https://github.com/Automattic/node-canvas) (node-canvas)                           | Canvas API            | Cairo (native)             | png, jpeg, svg             |
+| [canvaskit-wasm](https://www.npmjs.com/package/canvaskit-wasm)                              | Canvas API            | Skia (WebAssembly)         | png, jpeg\*                |
+| [pureimage](https://github.com/joshmarinacci/node-pureimage)                                | Canvas API            | Pure JavaScript            | png, jpeg                  |
+| [takumi](https://github.com/kane50613/takumi) (@takumi-rs/core)                             | Declarative (JSX/CSS) | Rust (N-API)               | png, jpeg, webp, svg       |
+| takumi-wasm (@takumi-rs/wasm)                                                               | Declarative (JSX/CSS) | Rust (WebAssembly)         | png, jpeg, svg†            |
+| [satori](https://github.com/vercel/satori) + [resvg-js](https://github.com/yisibl/resvg-js) | Declarative (JSX/CSS) | Yoga + resvg (native)      | png, svg                   |
+| satori-wasm (satori + @resvg/resvg-wasm)                                                    | Declarative (JSX/CSS) | Yoga + resvg (WebAssembly) | png                        |
 
-\* canvaskit-wasm's canvas emulation can only encode png and jpeg, and the prebuilt module ships
-without the jpeg encoder; that gap is reported as unsupported rather than benchmarked.
+Every library also has a `raw` row: its own unencoded pixels, to time drawing apart from encoding
+(see below).
 
-`sharp` was considered and deliberately excluded — it's an image _processing_ library, a
-different category from drawing/layout engines.
+\* canvaskit-wasm is benchmarked through its Canvas2D emulation, which can only encode png and
+jpeg, and on the package's `full` build, because the default build has no jpeg encoder. WebP is
+only reachable through CanvasKit's own drawing API, which the shared canvas scenarios cannot
+drive.
+
+† takumi's WebAssembly build encodes WebP losslessly only and ignores `quality`, so it cannot
+use the shared encode settings and is left out.
+
+The two WebAssembly rows are the library above them, built for where a native addon cannot
+load (edge runtimes, browsers). Here they run on the same server runtimes as everything else,
+so they show what the build costs, not how an edge runtime performs.
+
+Deliberately excluded: `sharp`, an image _processing_ library, a different category from
+drawing/layout engines; and packages that wrap a candidate already here (`takumi-js` over the
+two takumi builds, `@vercel/og` over satori and resvg-wasm).
 
 ## How fairness is enforced
 
 - **Same inputs everywhere.** Every scenario is defined once, with both an imperative
   `canvas(ctx)` implementation and a declarative element tree (consumed directly by satori,
-  converted via `fromJsx` by takumi — that conversion is timed, because it's part of takumi's
-  real pipeline). Identical fonts (committed Inter TTFs), identical sample images, identical
-  coordinates and colors.
+  converted via `fromJsx` by takumi — that conversion is timed, because it is the first thing
+  takumi's own `render(<jsx />)` does). Identical fonts (committed Inter TTFs), identical sample
+  images, identical coordinates and colors.
 - **The timed unit is identical:** scenario input → encoded image buffer, using each library's
   maintainer-recommended async path (`canvas.encode()`, `canvas.toBuffer()`, callback
   `toBuffer`, `renderer.render()`, `satori()` + `Resvg.render()`).
+- **Drawing is also timed without an encoder.** The `raw` format is the same render, returned
+  as the library's own pixel buffer (`canvas.data()`, `toBuffer("raw")`, `getImageData()`,
+  `bitmap.data`, `format: "raw"`, `Resvg.render().pixels`) instead of an encoded file. Channel
+  order and alpha premultiplication are whatever the library keeps; the frame is always
+  width × height × 4 bytes.
 - **Setup is measured but reported separately.** Module import, font registration, image
   decoding, and first render are recorded once per process as _cold-start cost_ — a metric in
   its own right (serverless!) — and never mixed into the steady-state numbers.
 - **Identical encode settings** (quality 80) wherever the format takes a quality parameter.
+  PNG has none in common: libraries default to different compression effort, and some dither
+  gradients, so the same picture comes out several times larger from one library than from
+  another. The report lists the size of every output next to the timings, so a fast encode
+  can be read against the bytes it produced.
 - **Feature gaps are findings, not crashes.** Every adapter × scenario × format combination is
   preflighted; failures, and outputs whose bytes aren't the requested format, are recorded as
   `unsupported` and reported. A library that can't load on a runtime (e.g. native modules on
@@ -48,14 +72,19 @@ different category from drawing/layout engines.
 
 ## Scenarios
 
-| Scenario          | Exercises                                                | Paradigms   |
-| ----------------- | -------------------------------------------------------- | ----------- |
-| shapes            | rect/rounded-rect/circle fills, translucency, borders    | both        |
-| gradients         | linear + radial gradients, full-bleed and clipped        | both        |
-| text              | weights, sizes, centering, multi-line body copy          | both        |
-| image-compositing | photo cover-scaling, overlay, circular avatar clip       | both        |
-| og-card           | the realistic 1200×630 social-card workload              | both        |
-| bezier-paths      | 240 cubic beziers + 80 arcs + dashed quadratics (seeded) | canvas only |
+| Scenario          | Exercises                                                    | Paradigms        |
+| ----------------- | ------------------------------------------------------------ | ---------------- |
+| shapes            | rect/rounded-rect/circle fills, translucency, borders        | both             |
+| gradients         | linear + radial gradients, full-bleed and clipped            | both             |
+| text              | weights, sizes, centering, multi-line body copy              | both             |
+| image-compositing | photo cover-scaling, overlay, circular avatar clip           | both             |
+| og-card           | the realistic 1200×630 social-card workload                  | both             |
+| bezier-paths      | 240 cubic beziers + 80 arcs + dashed quadratics (seeded)     | canvas only      |
+| flex-layout       | content-sized boxes, wrapped and clamped text, wrapping rows | declarative only |
+
+The scenarios both paradigms draw position every box absolutely and break text into lines by
+hand, so that a canvas library and a layout engine produce the same picture. That leaves a
+layout engine's main job out, which is what `flex-layout` times.
 
 ## Output validation
 

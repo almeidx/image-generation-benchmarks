@@ -14,7 +14,7 @@ import { bench, run } from "mitata";
 import { benchResultPath, outputPath } from "../layout.ts";
 import { comboName, type BenchEntry, type BenchResultFile, type BenchStats } from "../results.ts";
 import { detectRuntime, runtimeId } from "../runtime.ts";
-import { prepare, type Combo } from "./prepare.ts";
+import { isEncoded, prepare, type Combo } from "./prepare.ts";
 
 /**
  * Quick mode is time-boxed per benchmark, not count-boxed. A fixed count gave
@@ -76,7 +76,7 @@ for (const entry of prepared.unsupported) {
 }
 
 // Preflight outputs feed the report's gallery.
-for (const combo of prepared.combos) {
+for (const combo of prepared.combos.filter(isEncoded)) {
 	const file = outputPath(id, combo.adapter, combo.scenario, combo.format);
 	await mkdir(path.dirname(file), { recursive: true });
 	await writeFile(file, combo.output);
@@ -90,6 +90,8 @@ const entry = (combo: Combo, stats: BenchStats): BenchEntry => ({
 	scenario: combo.scenario,
 	format: combo.format,
 	stats,
+	// A raw frame is width × height × 4 bytes whoever drew it.
+	bytes: isEncoded(combo) ? combo.output.length : undefined,
 });
 
 if (values.quick) {

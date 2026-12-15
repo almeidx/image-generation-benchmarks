@@ -1,6 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FORMAT_EXTENSIONS, type OutputFormat } from "./formats.ts";
+import { FORMAT_EXTENSIONS, type EncodedFormat } from "./formats.ts";
 
 export const repoRoot: string = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const resultsDir: string = path.join(repoRoot, "results");
@@ -31,7 +31,7 @@ export function outputsDir(root: string): string {
 	return path.join(root, "outputs");
 }
 
-export function outputPath(runtimeId: string, adapter: string, scenario: string, format: OutputFormat): string {
+export function outputPath(runtimeId: string, adapter: string, scenario: string, format: EncodedFormat): string {
 	return path.join(outputsDir(resultsDir), runtimeId, adapter, `${scenario}.${FORMAT_EXTENSIONS[format]}`);
 }
 

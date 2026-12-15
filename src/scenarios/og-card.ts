@@ -39,7 +39,7 @@ export const ogCard: Scenario = {
 
 		ctx.fillStyle = "#94a3b8";
 		ctx.font = fontString(28, 400);
-		ctx.fillText("Seven libraries. Five runtimes. One fair benchmark.", 80, baselineY(380, 28));
+		ctx.fillText("Same inputs. Same machine. One fair benchmark.", 80, baselineY(380, 28));
 
 		ctx.save();
 		ctx.beginPath();
@@ -148,7 +148,7 @@ export const ogCard: Scenario = {
 						color: "#94a3b8",
 					},
 				},
-				"Seven libraries. Five runtimes. One fair benchmark.",
+				"Same inputs. Same machine. One fair benchmark.",
 			),
 			el("img", {
 				src: images.avatar,

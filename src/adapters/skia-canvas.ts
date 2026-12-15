@@ -4,7 +4,7 @@ import { defineCanvasAdapter } from "./canvas.ts";
 export const skiaCanvasAdapter = defineCanvasAdapter({
 	name: "skia-canvas",
 	packageName: "skia-canvas",
-	formats: ["png", "jpeg", "webp", "svg"],
+	formats: ["png", "jpeg", "webp", "svg", "raw"],
 
 	async import() {
 		const mod = await import("skia-canvas");
