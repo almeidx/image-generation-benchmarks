@@ -1,0 +1,719 @@
+@font-face {
+	font-family: "Atkinson Hyperlegible Next";
+	font-weight: 200 800;
+	font-display: swap;
+	src: url("./fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+	font-family: "Atkinson Hyperlegible Mono";
+	font-weight: 200 800;
+	font-display: swap;
+	src: url("./fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2") format("woff2");
+}
+
+/* The palette of almeidx.dev: neutrals tinted with navy, one crimson accent. */
+:root {
+	--background: hsl(240 25% 99%);
+	--foreground: hsl(237 24% 11%);
+	--muted: hsl(237 22% 95%);
+	--muted-foreground: hsl(237 8% 42%);
+	--border: hsl(237 16% 89%);
+	--accent: hsl(342 68% 44%);
+	/* Chart series. The first is the accent; the rest keep its weight in other hues. */
+	--s1: var(--accent);
+	--s2: hsl(237 45% 52%);
+	--s3: hsl(188 70% 32%);
+	--s4: hsl(32 85% 42%);
+	/* What a mark is drawn in until a series class says otherwise. */
+	--series: var(--muted-foreground);
+	--font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+	--font-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+	color-scheme: light;
+}
+
+.dark {
+	--background: hsl(237 24% 8%);
+	--foreground: hsl(237 20% 94%);
+	--muted: hsl(237 20% 15%);
+	--muted-foreground: hsl(237 12% 66%);
+	--border: hsl(237 18% 18%);
+	--accent: hsl(342 82% 67%);
+	--s2: hsl(237 75% 76%);
+	--s3: hsl(188 60% 56%);
+	--s4: hsl(36 85% 62%);
+	color-scheme: dark;
+}
+
+*,
+::before,
+::after {
+	box-sizing: border-box;
+}
+
+html {
+	scrollbar-gutter: stable;
+	scroll-behavior: smooth;
+	scroll-padding-top: 7.5rem;
+	-webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+}
+
+body {
+	margin: 0;
+	background: var(--background);
+	color: var(--foreground);
+	font-family: var(--font-sans);
+	line-height: 1.5;
+	text-rendering: optimizeLegibility;
+	-webkit-font-smoothing: antialiased;
+}
+
+::selection {
+	background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+a {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 4px;
+	transition: text-decoration-color 0.15s;
+}
+
+a:hover {
+	text-decoration-color: var(--accent);
+}
+
+:focus-visible {
+	outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+	outline-offset: 2px;
+}
+
+.page {
+	display: flex;
+	flex-direction: column;
+	min-height: 100vh;
+	max-width: 64rem;
+	margin-inline: auto;
+	padding: 1rem;
+	/* A tick label at the end of an axis is centred on it, half outside. */
+	overflow-x: clip;
+}
+
+@media (min-width: 640px) {
+	.page {
+		padding-block: 2rem;
+	}
+}
+
+main {
+	flex: 1;
+}
+
+.mono {
+	font-family: var(--font-mono);
+	font-size: 0.75rem;
+}
+
+.muted {
+	color: var(--muted-foreground);
+}
+
+.prose {
+	max-width: 65ch;
+}
+
+/* Masthead */
+
+.masthead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding-block: 1rem;
+}
+
+.brand {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-width: 0;
+}
+
+.brand img {
+	flex: none;
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: 0.5rem;
+}
+
+h1 {
+	margin: 0;
+	font-size: clamp(1.4rem, 1rem + 2.6vw, 2.25rem);
+	font-weight: 700;
+	line-height: 1.1;
+}
+
+.icon-button {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 2.25rem;
+	height: 2.25rem;
+	border: 1px solid var(--border);
+	border-radius: 0.375rem;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+	transition: background-color 0.15s;
+}
+
+.icon-button:hover {
+	background: var(--muted);
+}
+
+.icon-button svg {
+	width: 1rem;
+	height: 1rem;
+}
+
+.dark #moon-icon,
+:root:not(.dark) #sun-icon {
+	display: none;
+}
+
+.lede {
+	margin: 0.5rem 0 0;
+}
+
+#meta {
+	margin: 0.75rem 0 0;
+}
+
+.notice {
+	margin: 1rem 0 0;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--border);
+	border-left: 2px solid var(--accent);
+	border-radius: 0.375rem;
+	font-size: 0.875rem;
+}
+
+/* Toolbar: the selection every section follows, and the section links. */
+
+.toolbar {
+	z-index: 10;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	margin-top: 1.5rem;
+	padding-block: 0.75rem;
+	border-bottom: 1px solid var(--border);
+	background: var(--background);
+}
+
+/* On a phone the toolbar would cover a third of the window. */
+@media (min-width: 640px) {
+	.toolbar {
+		position: sticky;
+		top: 0;
+	}
+}
+
+.controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1rem;
+}
+
+.controls label {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+}
+
+select {
+	padding: 0.3rem 0.5rem;
+	border: 1px solid var(--border);
+	border-radius: 0.375rem;
+	background: var(--background);
+	color: var(--foreground);
+	font: inherit;
+	font-size: 0.875rem;
+}
+
+.toolbar nav {
+	display: flex;
+	gap: 0.75rem;
+	overflow-x: auto;
+	font-size: 0.875rem;
+	white-space: nowrap;
+	scrollbar-width: none;
+}
+
+.toolbar nav a {
+	color: var(--muted-foreground);
+	text-decoration-color: transparent;
+}
+
+.toolbar nav a:hover,
+.toolbar nav a[aria-current] {
+	color: var(--foreground);
+}
+
+.toolbar nav a[aria-current] {
+	text-decoration-color: var(--accent);
+}
+
+/* Sections */
+
+section {
+	margin-top: 3rem;
+}
+
+h2 {
+	margin: 0;
+	padding-bottom: 0.5rem;
+	border-bottom: 1px solid var(--border);
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+	font-weight: 500;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+
+h3 {
+	margin: 2rem 0 0;
+	font-size: 1rem;
+	font-weight: 500;
+}
+
+.note {
+	max-width: 65ch;
+	margin: 1.25rem 0 0;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+}
+
+.note b {
+	color: var(--foreground);
+	font-weight: 500;
+}
+
+.figure {
+	margin-top: 1.25rem;
+}
+
+/* Legend */
+
+.legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1rem;
+	margin: 0 0 0.75rem;
+	padding: 0;
+	color: var(--muted-foreground);
+	font-size: 0.8125rem;
+	list-style: none;
+}
+
+.legend li {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+}
+
+.swatch {
+	width: 0.625rem;
+	height: 0.625rem;
+	border-radius: 2px;
+	background: var(--series);
+}
+
+.swatch.dot {
+	border-radius: 50%;
+}
+
+.s0 {
+	--series: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+}
+.s1 {
+	--series: var(--s1);
+}
+.s2 {
+	--series: var(--s2);
+}
+.s3 {
+	--series: var(--s3);
+}
+.s4 {
+	--series: var(--s4);
+}
+
+/* Charts with a row a library: its name, its marks on a shared axis, its number. */
+
+.bars,
+.dotplot {
+	display: grid;
+	grid-template-columns: minmax(6.5rem, max-content) 1fr max-content;
+	column-gap: 0.75rem;
+	font-size: 0.875rem;
+}
+
+.bars {
+	row-gap: 0.5rem;
+}
+
+.chart-row {
+	display: grid;
+	grid-template-columns: subgrid;
+	grid-column: 1 / -1;
+	align-items: center;
+}
+
+/* On a phone the name and the number share a line and the marks get the full width under it. */
+@media (max-width: 639px) {
+	.bars,
+	.dotplot {
+		grid-template-columns: 1fr max-content;
+	}
+
+	.chart-row > :nth-child(2) {
+		grid-row: 2;
+		grid-column: 1 / -1;
+	}
+
+	.lane .tick.minor,
+	.tick.x.minor {
+		display: none;
+	}
+}
+
+.bar-track {
+	display: flex;
+	height: 0.875rem;
+	overflow: hidden;
+	border-radius: 2px;
+	background: var(--muted);
+}
+
+.bar-seg {
+	min-width: 1px;
+	background: var(--series);
+}
+
+.bar-value {
+	color: var(--muted-foreground);
+	text-align: right;
+	white-space: nowrap;
+}
+
+.bar-value b {
+	color: var(--foreground);
+	font-weight: 500;
+}
+
+/* Plots: points placed along one or two log axes. */
+
+.lane {
+	position: relative;
+	height: 1.75rem;
+	border-bottom: 1px solid var(--border);
+}
+
+.lane.axis {
+	height: 1.5rem;
+	border-bottom: 0;
+}
+
+.gridline {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 1px;
+	background: var(--border);
+}
+
+.tick {
+	position: absolute;
+	top: 0.25rem;
+	color: var(--muted-foreground);
+	white-space: nowrap;
+	transform: translateX(-50%);
+}
+
+.point {
+	position: absolute;
+	top: 50%;
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+	background: var(--series);
+	opacity: 0.55;
+	transform: translate(-50%, -50%);
+}
+
+.point.selected {
+	z-index: 1;
+	width: 0.75rem;
+	height: 0.75rem;
+	opacity: 1;
+	box-shadow: 0 0 0 2px var(--background);
+}
+
+.scatter {
+	position: relative;
+	height: 20rem;
+	margin: 2rem 0 2.25rem 3.5rem;
+	border-bottom: 1px solid var(--border);
+	border-left: 1px solid var(--border);
+	font-size: 0.8125rem;
+}
+
+.scatter .gridline.horizontal {
+	top: auto;
+	right: 0;
+	left: 0;
+	width: auto;
+	height: 1px;
+}
+
+.scatter .tick.x {
+	top: calc(100% + 0.25rem);
+}
+
+.scatter .tick.y {
+	top: auto;
+	right: calc(100% + 0.5rem);
+	transform: translateY(50%);
+}
+
+.scatter .axis-title {
+	position: absolute;
+	color: var(--muted-foreground);
+}
+
+.scatter .axis-title.x {
+	top: calc(100% + 1.4rem);
+	right: 0;
+}
+
+.scatter .axis-title.y {
+	bottom: calc(100% + 0.4rem);
+	left: -3.5rem;
+}
+
+.scatter .mark {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	white-space: nowrap;
+	transform: translate(-0.3125rem, 50%);
+}
+
+.scatter .mark.flip {
+	flex-direction: row-reverse;
+	transform: translate(calc(-100% + 0.3125rem), 50%);
+}
+
+.scatter .mark i {
+	flex: none;
+	width: 0.625rem;
+	height: 0.625rem;
+	border-radius: 50%;
+	background: var(--series);
+}
+
+/* Tables */
+
+.table-wrap {
+	margin-top: 1.25rem;
+	overflow-x: auto;
+}
+
+table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.875rem;
+}
+
+th,
+td {
+	padding: 0.5rem 0.75rem;
+	border-bottom: 1px solid var(--border);
+	text-align: right;
+	white-space: nowrap;
+	vertical-align: top;
+}
+
+th:first-child,
+td:first-child {
+	padding-left: 0;
+	text-align: left;
+}
+
+th:last-child,
+td:last-child {
+	padding-right: 0;
+}
+
+th {
+	color: var(--muted-foreground);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	vertical-align: bottom;
+}
+
+table.text th,
+table.text td {
+	text-align: left;
+	white-space: normal;
+}
+
+th button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+th button:hover,
+th[aria-sort] button {
+	color: var(--foreground);
+}
+
+th[aria-sort="ascending"] button::after {
+	content: " ↑";
+	color: var(--accent);
+}
+
+th[aria-sort="descending"] button::after {
+	content: " ↓";
+	color: var(--accent);
+}
+
+td.num {
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
+}
+
+td.best {
+	color: var(--accent);
+	font-weight: 600;
+}
+
+td.none {
+	color: var(--muted-foreground);
+}
+
+/* A bar under a number, as long as the number is to the largest in its column. */
+.databar {
+	display: block;
+	height: 3px;
+	margin-top: 0.3rem;
+	margin-left: auto;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--foreground) 25%, transparent);
+}
+
+td.best .databar {
+	background: var(--accent);
+}
+
+.sub {
+	display: block;
+	color: var(--muted-foreground);
+	font-family: var(--font-mono);
+	font-size: 0.75rem;
+	font-weight: 400;
+}
+
+/* A heat cell is tinted by how far it is from the best in its row or column. */
+td.heat {
+	background: color-mix(in srgb, var(--accent) calc(var(--heat) * 1%), transparent);
+}
+
+table.matrix td,
+table.matrix th {
+	padding-inline: 0.5rem;
+	text-align: center;
+}
+
+table.matrix td:first-child,
+table.matrix th:first-child {
+	text-align: left;
+}
+
+.yes {
+	color: var(--accent);
+}
+
+details {
+	margin-top: 1rem;
+	font-size: 0.875rem;
+}
+
+summary {
+	width: fit-content;
+	color: var(--muted-foreground);
+	cursor: pointer;
+}
+
+summary:hover {
+	color: var(--foreground);
+}
+
+/* Gallery */
+
+.gallery {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+	gap: 1.25rem 1rem;
+	margin-top: 1.25rem;
+}
+
+.gallery figure {
+	margin: 0;
+}
+
+.gallery img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border: 1px solid var(--border);
+	border-radius: 0.375rem;
+}
+
+.gallery figcaption {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin-top: 0.4rem;
+	font-size: 0.875rem;
+}
+
+footer {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0.25rem 1rem;
+	margin-top: 4rem;
+	color: var(--muted-foreground);
+}
+
+footer p {
+	margin: 0;
+}
