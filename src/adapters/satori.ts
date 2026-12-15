@@ -14,12 +14,14 @@ type Rasterize = (svg: string, width: number, format: "png" | "raw") => Uint8Arr
 function defineSatoriAdapter<F extends "png" | "svg" | "raw">(spec: {
 	name: string;
 	formats: readonly F[];
+	/** npm package of the rasterizer. */
+	rasterizer: string;
 	importRasterizer(): Promise<Rasterize>;
 }): Adapter<"declarative", F> {
 	return {
 		name: spec.name,
 		kind: "declarative",
-		packageName: "satori",
+		packages: ["satori", spec.rasterizer],
 		formats: spec.formats,
 
 		async import() {
@@ -62,6 +64,7 @@ function defineSatoriAdapter<F extends "png" | "svg" | "raw">(spec: {
 export const satoriAdapter = defineSatoriAdapter({
 	name: "satori",
 	formats: ["png", "svg", "raw"],
+	rasterizer: "@resvg/resvg-js",
 	async importRasterizer() {
 		const { Resvg } = await import("@resvg/resvg-js");
 		return (svg, width, format) => {
@@ -79,6 +82,7 @@ export const satoriAdapter = defineSatoriAdapter({
 export const satoriWasmAdapter = defineSatoriAdapter({
 	name: "satori-wasm",
 	formats: ["png", "raw"],
+	rasterizer: "@resvg/resvg-wasm",
 	async importRasterizer() {
 		const { initWasm, Resvg } = await import("@resvg/resvg-wasm");
 		const require = createRequire(import.meta.url);

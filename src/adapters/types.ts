@@ -29,8 +29,8 @@ export interface Adapter<K extends AdapterKind = AdapterKind, F extends OutputFo
 	/** Stable identifier, used in result files and baseline paths. */
 	name: string;
 	kind: K;
-	/** npm package whose version is reported. */
-	packageName: string;
+	/** npm packages a user installs to render with it; the first one's version is reported. */
+	packages: readonly [string, ...string[]];
 	/** Formats the library claims to produce; the harness verifies each: magic number, or frame size for `raw`. */
 	formats: readonly F[];
 	/**

@@ -16,7 +16,7 @@ export function detectRuntime(): RuntimeInfo {
 	return { name: "node", version: process.versions.node };
 }
 
-/** Matrix-friendly identifier, e.g. "node-22", "bun-1.2.3", "deno-2.1.0". */
+/** Matrix-friendly identifier, e.g. "node-24", "bun-1.2.3", "deno-2.1.0". */
 export function runtimeId(info: RuntimeInfo): string {
 	if (info.name === "node") {
 		return `node-${info.version.split(".")[0]}`;

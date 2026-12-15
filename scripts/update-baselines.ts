@@ -25,9 +25,9 @@ for (const combo of prepared.combos.filter(isEncoded)) {
 	console.log(`wrote ${path.relative(repoRoot, file)}`);
 }
 
-for (const [name, info] of Object.entries(prepared.libraries)) {
-	if (info.status === "unsupported") {
-		console.warn(`! ${name} not set up: ${info.error}`);
+for (const { adapter, error } of prepared.libraries) {
+	if (error !== undefined) {
+		console.warn(`! ${adapter.name} not set up: ${error}`);
 	}
 }
 for (const entry of prepared.unsupported) {

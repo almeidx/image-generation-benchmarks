@@ -55,9 +55,18 @@ two takumi builds, `@vercel/og` over satori and resvg-wasm).
   `bitmap.data`, `format: "raw"`, `Resvg.render().pixels`) instead of an encoded file. Channel
   order and alpha premultiplication are whatever the library keeps; the frame is always
   width × height × 4 bytes.
-- **Setup is measured but reported separately.** Module import, font registration, image
-  decoding, and first render are recorded once per process as _cold-start cost_ — a metric in
-  its own right (serverless!) — and never mixed into the steady-state numbers.
+- **Cold start and memory are measured in a process of their own.** For each library the
+  harness starts a fresh process that loads nothing else (`src/runner/probe.ts`) and times
+  module import, font registration, image decoding and the first render: the _cold-start cost_,
+  a metric in its own right (serverless!) and never mixed into the steady-state numbers. The
+  same process then renders the image 25 more times and reports its resident memory: before the
+  library was imported, after the first render, and its high-water mark. Neither can be read in
+  the process that runs the benchmarks, where a library finds the modules it shares with an
+  earlier one already loaded and resident memory is everyone's.
+- **Install footprint** is the size of a library's packages and everything they depend on, as
+  the run's package manager laid them out in `node_modules` for this platform (pnpm for Node,
+  `bun install`, `deno install`), with the number of packages and whether any of it is a native
+  addon or WebAssembly.
 - **Identical encode settings** (quality 80) wherever the format takes a quality parameter.
   PNG has none in common: libraries default to different compression effort, and some dither
   gradients, so the same picture comes out several times larger from one library than from
@@ -111,6 +120,9 @@ pnpm report           # aggregate results/*.json → results/RESULTS.md + site d
 pnpm baselines:update # regenerate baselines (linux + node, review the diff!)
 ```
 
+The dashboard is the static site in `site/public`, which reads the data `pnpm report` writes:
+serve that directory with any static file server to see your own results.
+
 Checks (also run on every PR): `pnpm typecheck`, `pnpm lint`, `pnpm fmt:check` (oxlint +
 oxfmt, tab-indented).
 
@@ -138,7 +150,7 @@ pnpm compare /tmp/rounds.json
 
 ## CI
 
-- **`bench.yml`** (push to main / manual / **weekly**): benchmarks Node 22/24/26, Bun, and Deno
+- **`bench.yml`** (push to main / manual / **weekly**): benchmarks Node 24/26, Bun, and Deno
   in **one job on one runner**, in three interleaved rounds (`src/runner/rounds.ts`: every
   runtime once per round, in rotating order), so the dashboard's runtime columns compare
   runtimes rather than whichever VM each one happened to draw. The job then validates every
@@ -200,5 +212,6 @@ reviewed change and not a silent shift in the numbers.
 
 ## License
 
-Benchmark code: MIT. Inter font: SIL OFL 1.1 (see `assets/fonts/LICENSE.txt`).
+Benchmark code: MIT. Inter font: SIL OFL 1.1 (see `assets/fonts/LICENSE.txt`). The dashboard's
+Atkinson Hyperlegible Next and Mono fonts: SIL OFL 1.1 (see `site/public/fonts`).
 Sample images are generated deterministically by `scripts/generate-assets.ts`.

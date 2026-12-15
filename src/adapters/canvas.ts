@@ -15,6 +15,7 @@ interface CanvasBackend<F extends OutputFormat> {
 
 export function defineCanvasAdapter<F extends OutputFormat>(spec: {
 	name: string;
+	/** The one npm package the adapter needs. */
 	packageName: string;
 	formats: readonly F[];
 	import(): Promise<CanvasBackend<F>>;
@@ -22,7 +23,7 @@ export function defineCanvasAdapter<F extends OutputFormat>(spec: {
 	return {
 		name: spec.name,
 		kind: "canvas",
-		packageName: spec.packageName,
+		packages: [spec.packageName],
 		formats: spec.formats,
 		async import() {
 			const backend = await spec.import();

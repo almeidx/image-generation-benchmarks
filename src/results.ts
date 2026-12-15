@@ -2,8 +2,9 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { OutputFormat } from "./formats.ts";
 import type { RuntimeInfo } from "./runtime.ts";
+import type { AdapterKind } from "./scenarios/types.ts";
 
-/** Per-library cold-start phases, measured once per process. */
+/** Per-library cold-start phases, measured in a process that loads no other library. */
 export interface SetupTimings {
 	importMs: number;
 	fontsMs: number;
@@ -13,9 +14,43 @@ export interface SetupTimings {
 	firstRenderMs: number;
 }
 
-export type LibraryInfo =
-	| { version: string; status: "ok"; setup: SetupTimings }
-	| { version: string; status: "unsupported"; error: string };
+export function coldStartMs(setup: SetupTimings): number {
+	return setup.importMs + setup.fontsMs + setup.assetsMs + setup.firstRenderMs;
+}
+
+/** Resident memory of a process that loads one library, in bytes. */
+export interface MemoryUsage {
+	/** Before the library is imported: the runtime and the harness. */
+	idleBytes: number;
+	/** After import, fonts, images and the first render. */
+	loadedBytes: number;
+	/** High-water mark once the renders that follow are done. */
+	peakBytes: number;
+	/** How many renders followed the first. */
+	renders: number;
+}
+
+/** What installing a library puts on disk: its packages and everything they depend on. */
+export interface InstallFootprint {
+	bytes: number;
+	packages: number;
+	/** Whether any of it is a native addon (.node). */
+	native: boolean;
+	/** Whether any of it is WebAssembly (.wasm). */
+	wasm: boolean;
+}
+
+/** What one probe process measures (see runner/probe.ts). */
+export interface ProbeResult {
+	setup: SetupTimings;
+	memory: MemoryUsage;
+}
+
+/** `kind`, `packages`, `memory` and `install` are absent in results from a checkout that predates them. */
+export type LibraryInfo = { version: string; kind?: AdapterKind; packages?: readonly string[] } & (
+	| { status: "ok"; setup: SetupTimings; memory?: MemoryUsage; install?: InstallFootprint }
+	| { status: "unsupported"; error: string }
+);
 
 export interface BenchStats {
 	avgNs: number;
@@ -50,6 +85,8 @@ export interface BenchResultFile {
 	timestamp: string;
 	quick: boolean;
 	libraries: Record<string, LibraryInfo>;
+	/** The scenarios that ran. Absent in results from a checkout that predates it. */
+	scenarios?: { name: string; description: string; width: number; height: number }[];
 	benchmarks: BenchEntry[];
 	unsupported: UnsupportedEntry[];
 	/** Set on a result merged from several interleaved rounds (see `mergeRounds`). */
@@ -100,8 +137,8 @@ export function formatMs(ns: number): string {
 }
 
 export function formatBytes(bytes: number): string {
-	const kb = bytes / 1000;
-	return `${kb >= 100 ? kb.toFixed(0) : kb.toPrecision(3)} kB`;
+	const [value, unit] = bytes >= 1e6 ? [bytes / 1e6, "MB"] : [bytes / 1e3, "kB"];
+	return `${value >= 100 ? value.toFixed(0) : value.toPrecision(3)} ${unit}`;
 }
 
 export function isMissingFile(error: unknown): boolean {
@@ -115,9 +152,9 @@ export function median(values: number[]): number {
 }
 
 /**
- * Collapses one arm's rounds into a single result. Quantiles and cold-start
- * phases take the median across rounds, so one disturbed round cannot move
- * them; the mean is pooled over every sample.
+ * Collapses one arm's rounds into a single result. Quantiles, cold-start
+ * phases and memory take the median across rounds, so one disturbed round
+ * cannot move them; the mean is pooled over every sample.
  */
 export function mergeRounds(rounds: BenchResultFile[]): BenchResultFile {
 	const first = rounds[0]!;
@@ -128,10 +165,12 @@ export function mergeRounds(rounds: BenchResultFile[]): BenchResultFile {
 			libraries[name] = info;
 			continue;
 		}
-		const setups = rounds.flatMap((r) => {
+		const measured = rounds.flatMap((r) => {
 			const other = r.libraries[name];
-			return other?.status === "ok" ? [other.setup] : [];
+			return other?.status === "ok" ? [other] : [];
 		});
+		const setups = measured.map((m) => m.setup);
+		const memories = measured.flatMap((m) => m.memory ?? []);
 		libraries[name] = {
 			...info,
 			setup: {
@@ -140,6 +179,15 @@ export function mergeRounds(rounds: BenchResultFile[]): BenchResultFile {
 				assetsMs: median(setups.map((s) => s.assetsMs)),
 				firstRenderMs: median(setups.map((s) => s.firstRenderMs)),
 			},
+			memory:
+				memories.length > 0
+					? {
+							idleBytes: median(memories.map((m) => m.idleBytes)),
+							loadedBytes: median(memories.map((m) => m.loadedBytes)),
+							peakBytes: median(memories.map((m) => m.peakBytes)),
+							renders: memories[0]!.renders,
+						}
+					: undefined,
 		};
 	}
 

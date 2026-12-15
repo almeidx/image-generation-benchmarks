@@ -10,7 +10,7 @@
  * pins, is an A/B of two commits; one checkout under several runtimes is a
  * runtime comparison:
  *   --arm /tmp/base=/opt/node24.23/bin/node --arm .=/opt/node24.24/bin/node
- *   --arm .=/opt/node22/bin/node --arm ../bun=bun --arm "../deno=deno run -A"
+ *   --arm .=/opt/node26/bin/node --arm ../bun=bun --arm "../deno=deno run -A"
  *
  * Every round runs each arm once, in a fresh process, and the starting arm
  * rotates each round. That is what makes the arms comparable on a shared CI

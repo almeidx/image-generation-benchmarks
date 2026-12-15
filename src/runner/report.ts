@@ -10,12 +10,12 @@
  * machine — in CI, one job runs them all in interleaved rounds. The report
  * says so when its inputs came from different machines.
  */
-import { cp, mkdir, readdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { outputsDir, resultsDir, siteDir } from "../layout.ts";
-import { formatBytes, formatMs, isMissingFile, readResultFiles } from "../results.ts";
-import { runtimeLabel, type RuntimeInfo } from "../runtime.ts";
+import { coldStartMs, formatBytes, formatMs, isMissingFile, readResultFiles } from "../results.ts";
+import { runtimeId, runtimeLabel, type RuntimeInfo } from "../runtime.ts";
 
 const { values: cliArgs } = parseArgs({
 	args: process.argv.slice(2),
@@ -86,7 +86,7 @@ lines.push("");
 lines.push("## Cold start / setup cost");
 lines.push("");
 lines.push(
-	"Measured once per process, separately from the steady-state benchmarks: module import, font registration, image decoding, and the first end-to-end render (lazy initialization + warm-up). Relevant for serverless and edge deployments.",
+	"Measured in a fresh process per library, separately from the steady-state benchmarks: module import, font registration, image decoding, and the first end-to-end render (lazy initialization + warm-up). Relevant for serverless and edge deployments.",
 );
 lines.push("");
 for (const f of benchFiles) {
@@ -98,13 +98,65 @@ for (const f of benchFiles) {
 		const info = f.libraries[adapter];
 		if (info?.status !== "ok") continue;
 		const { setup } = info;
-		const total = setup.importMs + setup.fontsMs + setup.assetsMs + setup.firstRenderMs;
 		lines.push(
-			`| ${adapter} | ${setup.importMs.toFixed(1)} ms | ${setup.fontsMs.toFixed(1)} ms | ${setup.assetsMs.toFixed(1)} ms | ${setup.firstRenderMs.toFixed(1)} ms | ${total.toFixed(1)} ms |`,
+			`| ${adapter} | ${setup.importMs.toFixed(1)} ms | ${setup.fontsMs.toFixed(1)} ms | ${setup.assetsMs.toFixed(1)} ms | ${setup.firstRenderMs.toFixed(1)} ms | ${coldStartMs(setup).toFixed(1)} ms |`,
 		);
 	}
 	lines.push("");
 	lines.push("</details>");
+	lines.push("");
+}
+
+lines.push("## Memory");
+lines.push("");
+lines.push(
+	"Resident memory of a process that loads one library: after setup and the first render, and the high-water mark after more renders of the same image. Both are what the library added to the idle process (the runtime and the harness, before the library is imported), whose size is in the summary line.",
+);
+lines.push("");
+for (const f of benchFiles) {
+	const rows = allAdapters.flatMap((adapter) => {
+		const info = f.libraries[adapter];
+		return info?.status === "ok" && info.memory ? [{ adapter, memory: info.memory }] : [];
+	});
+	if (rows.length === 0) continue;
+	const idle = Math.max(...rows.map((row) => row.memory.idleBytes));
+	lines.push(`<details><summary>${fileLabel(f)} · idle process up to ${formatBytes(idle)}</summary>`);
+	lines.push("");
+	lines.push(`| Library | after setup | peak over ${rows[0]!.memory.renders} more renders |`);
+	lines.push("| --- | --- | --- |");
+	for (const { adapter, memory } of rows) {
+		lines.push(
+			`| ${adapter} | +${formatBytes(memory.loadedBytes - memory.idleBytes)} | +${formatBytes(memory.peakBytes - memory.idleBytes)} |`,
+		);
+	}
+	lines.push("");
+	lines.push("</details>");
+	lines.push("");
+}
+
+// The bytes a library encodes do not depend on the runtime, and what it
+// installs depends on the package manager, not the runtime version. Both are
+// read from one run, the newest Node, whose rendered files are the gallery.
+const referenceRun = benchFiles.findLast((f) => f.runtime.name === "node") ?? benchFiles[0]!;
+const installRows = allAdapters.flatMap((adapter) => {
+	const info = referenceRun.libraries[adapter];
+	return info?.status === "ok" && info.install ? [{ adapter, install: info.install, packages: info.packages }] : [];
+});
+if (installRows.length > 0) {
+	lines.push("## Install footprint");
+	lines.push("");
+	lines.push(
+		`What installing each library puts in node_modules on ${referenceRun.platform.os.split(" ")[0]} ${referenceRun.platform.arch}: its packages and everything they depend on, as the package manager of ${fileLabel(referenceRun)} laid them out. Other package managers install differently (Deno, for one, keeps both the glibc and the musl build of a native addon); the dashboard has each runtime's numbers.`,
+	);
+	lines.push("");
+	lines.push("| Library | npm packages | size | packages installed | contains |");
+	lines.push("| --- | --- | --- | --- | --- |");
+	for (const { adapter, install, packages } of installRows) {
+		const contains = [install.native && "native addon", install.wasm && "WebAssembly"].filter(Boolean);
+		lines.push(
+			`| ${adapter} | ${(packages ?? []).join(", ")} | ${formatBytes(install.bytes)} | ${install.packages} | ${contains.join(", ") || "JavaScript only"} |`,
+		);
+	}
 	lines.push("");
 }
 
@@ -147,16 +199,14 @@ for (const scenario of allScenarios) {
 	}
 }
 
-// Sizes come from one run: the newest Node, the runtime the gallery shows.
-const sizeRun = benchFiles.findLast((f) => f.runtime.name === "node") ?? benchFiles[0]!;
 const sizeFormats = allFormats.filter((format) =>
-	sizeRun.benchmarks.some((b) => b.format === format && b.bytes !== undefined),
+	referenceRun.benchmarks.some((b) => b.format === format && b.bytes !== undefined),
 );
 if (sizeFormats.length > 0) {
 	lines.push("## Output size");
 	lines.push("");
 	lines.push(
-		`Bytes each library produced for the same picture (${fileLabel(sizeRun)}). Libraries default to different compression effort, and some dither gradients, so a faster encode is often a larger file: read the timings above together with these.`,
+		`Bytes each library produced for the same picture (${fileLabel(referenceRun)}). Libraries default to different compression effort, and some dither gradients, so a faster encode is often a larger file: read the timings above together with these.`,
 	);
 	lines.push("");
 	for (const scenario of allScenarios) {
@@ -167,7 +217,7 @@ if (sizeFormats.length > 0) {
 		for (const adapter of allAdapters) {
 			const cells = sizeFormats.map(
 				(format) =>
-					sizeRun.benchmarks.find((b) => b.adapter === adapter && b.scenario === scenario && b.format === format)
+					referenceRun.benchmarks.find((b) => b.adapter === adapter && b.scenario === scenario && b.format === format)
 						?.bytes,
 			);
 			if (cells.every((bytes) => bytes === undefined)) continue;
@@ -259,7 +309,7 @@ await writeFile(
 			generated: new Date().toISOString(),
 			commit: process.env.GITHUB_SHA ?? null,
 			runs: benchFiles,
-			sizeRun: benchFiles.indexOf(sizeRun),
+			galleryRun: benchFiles.indexOf(referenceRun),
 			validations: validationFiles,
 		},
 		null,
@@ -268,22 +318,14 @@ await writeFile(
 );
 console.log(`site data written to ${path.join(siteDir, "data.json")}`);
 
-// Gallery: rendered outputs from one runtime (prefer the newest node), where
-// site/public/app.js loads them from.
-let runtimes: string[] = [];
+// Gallery: the reference run's rendered outputs, where site/public/app.js
+// loads them from. Results gathered without their outputs have none.
+const galleryRuntime = runtimeId(referenceRun.runtime);
 try {
-	const entries = await readdir(outputsDir(inputDir), { withFileTypes: true });
-	runtimes = entries
-		.filter((entry) => entry.isDirectory())
-		.map((entry) => entry.name)
-		.toSorted();
-} catch (error) {
-	if (!isMissingFile(error)) throw error;
-}
-const galleryRuntime = runtimes.filter((r) => r.startsWith("node")).pop() ?? runtimes[0];
-if (galleryRuntime) {
 	await cp(path.join(outputsDir(inputDir), galleryRuntime), path.join(siteDir, "gallery", "outputs"), {
 		recursive: true,
 	});
 	console.log(`gallery copied from runtime ${galleryRuntime}`);
+} catch (error) {
+	if (!isMissingFile(error)) throw error;
 }

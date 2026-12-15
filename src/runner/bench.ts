@@ -12,8 +12,18 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { bench, run } from "mitata";
 import { benchResultPath, outputPath } from "../layout.ts";
-import { comboName, type BenchEntry, type BenchResultFile, type BenchStats } from "../results.ts";
+import {
+	coldStartMs,
+	comboName,
+	formatBytes,
+	type BenchEntry,
+	type BenchResultFile,
+	type BenchStats,
+	type LibraryInfo,
+} from "../results.ts";
 import { detectRuntime, runtimeId } from "../runtime.ts";
+import { scenarios } from "../scenarios/index.ts";
+import { installFootprint, probe } from "./footprint.ts";
 import { isEncoded, prepare, type Combo } from "./prepare.ts";
 
 /**
@@ -25,6 +35,9 @@ import { isEncoded, prepare, type Combo } from "./prepare.ts";
 const QUICK_WARMUP_MS = 250;
 const QUICK_SAMPLE_MS = 300;
 const QUICK_MIN_SAMPLES = 3;
+
+/** What a probe renders where the library can: the flagship workload, for a cold start and a memory worth quoting. */
+const PROBE_SCENARIO = "og-card";
 
 async function quickStats(combo: Combo): Promise<BenchStats> {
 	const warmupEnd = performance.now() + QUICK_WARMUP_MS;
@@ -66,10 +79,26 @@ console.log(`runtime: ${id}${values.quick ? " (quick mode)" : ""}`);
 
 const prepared = await prepare({ adapters: values.adapters?.split(","), scenarios: values.scenarios?.split(",") });
 
-for (const [name, info] of Object.entries(prepared.libraries)) {
-	if (info.status === "unsupported") {
-		console.warn(`! ${name} unsupported on ${id}: ${info.error}`);
+// Cold start, memory and install size, one library at a time. prepare() has
+// already loaded every library once, so each probe process starts cold with
+// the files it reads in the page cache, whichever round or library it is.
+const libraries: Record<string, LibraryInfo> = {};
+for (const { adapter, version, scenario, error } of prepared.libraries) {
+	const described = { version, kind: adapter.kind, packages: adapter.packages };
+	if (error !== undefined) {
+		console.warn(`! ${adapter.name} unsupported on ${id}: ${error}`);
+		libraries[adapter.name] = { ...described, status: "unsupported", error };
+		continue;
 	}
+	const rendersFlagship = prepared.combos.some(
+		(c) => c.adapter === adapter.name && c.scenario === PROBE_SCENARIO && c.format === "png",
+	);
+	const { setup, memory } = await probe(adapter.name, rendersFlagship ? PROBE_SCENARIO : scenario.name);
+	const install = await installFootprint(adapter.packages);
+	libraries[adapter.name] = { ...described, status: "ok", setup, memory, install };
+	console.log(
+		`${adapter.name}: cold start ${coldStartMs(setup).toFixed(1)} ms, peak memory ${formatBytes(memory.peakBytes)}, install ${formatBytes(install.bytes)} in ${install.packages} package(s)`,
+	);
 }
 for (const entry of prepared.unsupported) {
 	console.warn(`! ${comboName(entry)}: ${entry.reason}`);
@@ -81,7 +110,7 @@ for (const combo of prepared.combos.filter(isEncoded)) {
 	await mkdir(path.dirname(file), { recursive: true });
 	await writeFile(file, combo.output);
 }
-const readyCount = Object.values(prepared.libraries).filter((info) => info.status === "ok").length;
+const readyCount = prepared.libraries.filter((library) => library.error === undefined).length;
 console.log(`${prepared.combos.length} combinations across ${readyCount} libraries`);
 
 const entries: BenchEntry[] = [];
@@ -141,7 +170,10 @@ const file: BenchResultFile = {
 	},
 	timestamp: new Date().toISOString(),
 	quick: values.quick,
-	libraries: prepared.libraries,
+	libraries,
+	scenarios: scenarios
+		.filter((scenario) => entries.some((e) => e.scenario === scenario.name))
+		.map(({ name, description, width, height }) => ({ name, description, width, height })),
 	benchmarks: entries,
 	unsupported: prepared.unsupported,
 };

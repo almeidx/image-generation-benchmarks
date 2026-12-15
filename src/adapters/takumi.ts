@@ -25,6 +25,7 @@ type TakumiRendererClass = new () => TakumiRenderer;
 
 function defineTakumiAdapter<F extends TakumiFormat>(spec: {
 	name: string;
+	/** npm package of the renderer. */
 	packageName: string;
 	formats: readonly F[];
 	importRenderer(): Promise<TakumiRendererClass>;
@@ -32,7 +33,7 @@ function defineTakumiAdapter<F extends TakumiFormat>(spec: {
 	return {
 		name: spec.name,
 		kind: "declarative",
-		packageName: spec.packageName,
+		packages: [spec.packageName, "@takumi-rs/helpers"],
 		formats: spec.formats,
 
 		async import() {

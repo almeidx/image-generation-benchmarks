@@ -4,7 +4,7 @@ import type { Scenario } from "./types.ts";
 
 export const ogCard: Scenario = {
 	name: "og-card",
-	description: "1200x630 social card: gradient background, badge, title, subtitle, avatar footer",
+	description: "Social card: gradient background, badge, title, subtitle, avatar footer",
 	width: 1200,
 	height: 630,
 
