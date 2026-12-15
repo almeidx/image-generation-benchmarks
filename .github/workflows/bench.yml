@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 
-# The bench job takes over an hour; a newer push to main supersedes it.
+# The bench job takes about an hour; a newer push to main supersedes it.
 concurrency:
   group: bench-${{ github.ref }}
   cancel-in-progress: true
@@ -32,12 +32,6 @@ jobs:
 
       # Each setup-node puts its version first on PATH, so the binary's absolute
       # path is recorded right away. One Node major line per entry.
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v7.2.0
-        with:
-          node-version: 22.24.0
-      - run: echo "NODE_22=$(command -v node)" >> "$GITHUB_ENV"
-
       - name: Setup Node.js 24
         uses: actions/setup-node@v7.2.0
         with:
@@ -84,13 +78,12 @@ jobs:
       - name: Run benchmarks (interleaved rounds)
         run: |
           node src/runner/rounds.ts --rounds 3 --out results/rounds.json \
-            --arm ".=$NODE_22" --arm ".=$NODE_24" --arm ".=$NODE_26" \
+            --arm ".=$NODE_24" --arm ".=$NODE_26" \
             --arm "$RUNNER_TEMP/bun=bun" --arm "$RUNNER_TEMP/deno=deno run -A"
 
       - name: Validate outputs against baselines
         run: |
           status=0
-          "$NODE_22" src/runner/validate.ts || status=1
           "$NODE_24" src/runner/validate.ts || status=1
           "$NODE_26" src/runner/validate.ts || status=1
           (cd "$RUNNER_TEMP/bun" && bun src/runner/validate.ts) || status=1
