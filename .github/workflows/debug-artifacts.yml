@@ -4,19 +4,10 @@ on:
   pull_request:
 
 jobs:
-  probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: pr-write
-            contents: read
-          - name: contents-write
-            contents: write
-    name: probe (${{ matrix.name }})
+  pr-write:
     runs-on: ubuntu-26.04
     permissions:
-      contents: ${{ matrix.contents }}
+      contents: read
       pull-requests: write
     steps:
       - uses: actions/checkout@v7.0.1
@@ -25,20 +16,19 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           REPO_ID: ${{ github.event.repository.id }}
           SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set +e
-          img=baselines/takumi/shapes.png
-          size=$(stat -c %s "$img")
-          echo "== PUT plain markdown"
-          gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/artifacts/debug-${{ matrix.name }}" \
-            -f type=generic -f commit_oid="$SHA" -f body="plain markdown from ${{ matrix.name }}" -i | head -40
-          echo "== reserve"
-          gh api --method POST "repositories/$REPO_ID/pulls/$PR/artifacts/attachment-uploads" \
-            -f name=shapes.png -F size="$size" -f content_type=image/png -i > /tmp/reserve.txt 2>&1
-          sed -e 's/"upload_token":"[^"]*"/"upload_token":"<redacted>"/' /tmp/reserve.txt | head -40
-          token=$(tail -1 /tmp/reserve.txt | jq -r '.upload_token // empty' 2>/dev/null)
-          echo "== upload (token length ${#token})"
-          curl -sS -i -X POST \
-            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            -H "Content-Type: application/octet-stream" --data-binary "@$img" \
-            "https://uploads.github.com/user-attachments/assets?name=shapes.png&content_type=image/png&repository_id=$REPO_ID&upload_token=$token" | head -40
+          NAME: pr-write
+        run: bash .github/debug-probe.sh
+  contents-write:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO_ID: ${{ github.event.repository.id }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          NAME: contents-write
+        run: bash .github/debug-probe.sh
