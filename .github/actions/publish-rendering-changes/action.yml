@@ -2,6 +2,8 @@ name: Publish rendering changes
 description: >-
   Publishes the report staged by scripts/render-rendering-changes.ts to the
   Artifacts tab of a pull request. Does nothing when no report was staged.
+  The job needs `pull-requests: write` to publish and `contents: write` to
+  attach the report's images.
 
 inputs:
   directory:
