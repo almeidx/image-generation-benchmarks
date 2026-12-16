@@ -68,6 +68,26 @@ jobs:
       - name: Check formatting
         run: pnpm fmt:check
 
+      # Before the benchmark: a render that no longer matches its baseline
+      # fails the job, and the half hour of benchmarking would be thrown away.
+      - name: Validate head against baselines
+        id: validate
+        run: node src/runner/validate.ts
+
+      # What changed goes to the pull request's Artifacts tab: each baseline
+      # next to the new render and their pixel diff.
+      - name: Stage rendering changes
+        if: failure() && steps.validate.outcome == 'failure'
+        run: node scripts/render-rendering-changes.ts --out results/rendering-changes
+
+      - name: Publish rendering changes
+        if: failure() && steps.validate.outcome == 'failure'
+        uses: ./.github/actions/publish-rendering-changes
+        with:
+          directory: results/rendering-changes
+          pull-request: ${{ github.event.pull_request.number }}
+          commit: ${{ github.event.pull_request.head.sha }}
+
       # Five rounds, each a fresh base process and a fresh head process, with
       # the order alternating. Running all of head and then all of base put
       # six minutes between the two measurements of any one benchmark, and
@@ -76,9 +96,6 @@ jobs:
         run: |
           node src/runner/rounds.ts --quick --rounds 5 --out /tmp/rounds.json \
             --arm "$RUNNER_TEMP/base=$NODE_BASE" --arm ".=$NODE_HEAD"
-
-      - name: Validate head against baselines
-        run: node src/runner/validate.ts
 
       - name: Build comparison comment
         id: compare

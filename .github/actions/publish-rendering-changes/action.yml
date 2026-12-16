@@ -1,0 +1,41 @@
+name: Publish rendering changes
+description: >-
+  Publishes the report staged by scripts/render-rendering-changes.ts to the
+  Artifacts tab of a pull request. Does nothing when no report was staged.
+
+inputs:
+  directory:
+    description: The directory the report was staged in.
+    required: true
+  pull-request:
+    description: Number of the pull request.
+    required: true
+  commit:
+    description: Full SHA of the commit the report describes.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Pull request artifacts are a public preview. gh-pr-artifact is GitHub's
+    # CLI extension for them: it uploads each image and points the report at
+    # the uploaded copy. Publishing under the same name replaces the report.
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        DIRECTORY: ${{ inputs.directory }}
+        PULL_REQUEST: ${{ inputs.pull-request }}
+        COMMIT: ${{ inputs.commit }}
+      run: |
+        if [ ! -f "$DIRECTORY/report.md" ]; then
+          echo "No rendering changes to publish."
+          exit 0
+        fi
+        attach=()
+        for image in "$DIRECTORY"/*.png; do
+          attach+=(--attach "$image")
+        done
+        gh extension install github/gh-pr-artifact --pin v0.5.1
+        gh pr-artifact publish "$PULL_REQUEST" --repo "$GITHUB_REPOSITORY" \
+          --name "Rendering changes" --body-file "$DIRECTORY/report.md" \
+          --commit "$COMMIT" "${attach[@]}"

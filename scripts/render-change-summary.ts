@@ -56,7 +56,7 @@ if (changed.length === 0 && missing.length === 0) {
 		lines.push("");
 	}
 	lines.push(
-		"⚠️ **Review the diff images** (attached to the workflow run as the `baseline-diffs` artifact) to confirm the rendering change is expected before merging.",
+		"⚠️ **Review the renders** in this pull request's Artifacts tab (the diff images are also attached to the workflow run as `baseline-diffs`) to confirm the rendering change is expected before merging.",
 	);
 }
 lines.push("");
