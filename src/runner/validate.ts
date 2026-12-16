@@ -17,7 +17,14 @@ import { parseArgs } from "node:util";
 // identically on Node, Bun, and Deno.
 import { convertIndexedToRgb, decode as decodePng, encode as encodePng } from "fast-png";
 import pixelmatch from "pixelmatch";
-import { baselineDiffPath, baselinePath, crossDiffPath, resultsDir, validationResultPath } from "../layout.ts";
+import {
+	baselineDiffPath,
+	baselinePath,
+	crossDiffPath,
+	outputPath,
+	resultsDir,
+	validationResultPath,
+} from "../layout.ts";
 import {
 	isMissingFile,
 	type BaselineComparison,
@@ -101,7 +108,8 @@ function diffPngs(aBytes: Uint8Array, bBytes: Uint8Array): DiffResult | { error:
 	};
 }
 
-async function writeDiff(file: string, png: Uint8Array): Promise<string> {
+/** Writes an image under the results directory and returns its path relative to it. */
+async function writeImage(file: string, png: Uint8Array): Promise<string> {
 	await mkdir(path.dirname(file), { recursive: true });
 	await writeFile(file, png);
 	return path.relative(resultsDir, file);
@@ -122,6 +130,8 @@ const crossLibrary: CrossLibComparison[] = [];
 const missingBaselines: { adapter: string; scenario: string }[] = [];
 
 for (const { adapter, scenario, output } of combos) {
+	// Kept so a render that fails below can be looked at next to its baseline.
+	await writeImage(outputPath(id, adapter, scenario, "png"), output);
 	let baseline: Uint8Array;
 	try {
 		baseline = await readFile(baselinePath(adapter, scenario));
@@ -142,7 +152,7 @@ for (const { adapter, scenario, output } of combos) {
 		scenario,
 		diffRatio: result.ratio,
 		pass,
-		diffImage: pass ? undefined : await writeDiff(baselineDiffPath(id, adapter, scenario), result.diffPng),
+		diffImage: pass ? undefined : await writeImage(baselineDiffPath(id, adapter, scenario), result.diffPng),
 	});
 	console.log(`${pass ? "ok  " : "FAIL"} ${adapter}/${scenario}: ${(result.ratio * 100).toFixed(3)}% differs`);
 }
@@ -162,7 +172,7 @@ for (const scenario of scenarioNames) {
 				adapterA: a.adapter,
 				adapterB: b.adapter,
 				diffRatio: result.ratio,
-				diffImage: await writeDiff(crossDiffPath(id, scenario, a.adapter, b.adapter), result.diffPng),
+				diffImage: await writeImage(crossDiffPath(id, scenario, a.adapter, b.adapter), result.diffPng),
 			});
 		}
 	}

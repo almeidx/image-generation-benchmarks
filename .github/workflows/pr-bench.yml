@@ -15,6 +15,8 @@ jobs:
   compare:
     name: A/B benchmark (base vs head)
     runs-on: ubuntu-26.04
+    outputs:
+      rendering-changes: ${{ steps.stage.outputs.staged }}
     steps:
       # Head (the PR merge commit) in the default path, base in $RUNNER_TEMP/base.
       # Base lives outside the workspace on purpose: oxlint/oxfmt walk the whole
@@ -68,6 +70,32 @@ jobs:
       - name: Check formatting
         run: pnpm fmt:check
 
+      # Before the benchmark: a render that no longer matches its baseline
+      # fails the job, and the half hour of benchmarking would be thrown away.
+      - name: Validate head against baselines
+        id: validate
+        run: node src/runner/validate.ts
+
+      # What changed goes to the pull request's Artifacts tab: each baseline
+      # next to the new render and their pixel diff. The job below publishes
+      # it, because this one must not hold the permission that takes.
+      - name: Stage rendering changes
+        id: stage
+        if: failure() && steps.validate.outcome == 'failure'
+        run: |
+          node scripts/render-rendering-changes.ts --out results/rendering-changes
+          if [ -f results/rendering-changes/report.md ]; then
+            echo "staged=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload rendering changes
+        if: failure() && steps.stage.outputs.staged == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: rendering-changes
+          path: results/rendering-changes
+          retention-days: 7
+
       # Five rounds, each a fresh base process and a fresh head process, with
       # the order alternating. Running all of head and then all of base put
       # six minutes between the two measurements of any one benchmark, and
@@ -76,9 +104,6 @@ jobs:
         run: |
           node src/runner/rounds.ts --quick --rounds 5 --out /tmp/rounds.json \
             --arm "$RUNNER_TEMP/base=$NODE_BASE" --arm ".=$NODE_HEAD"
-
-      - name: Validate head against baselines
-        run: node src/runner/validate.ts
 
       - name: Build comparison comment
         id: compare
@@ -115,3 +140,31 @@ jobs:
         run: |
           echo "::error::${{ steps.compare.outputs.regressions }} benchmark(s) regressed in every round. Add the perf-accepted label and re-run this job to accept."
           exit 1
+
+  # Attaching an image to a pull request artifact needs `contents: write`. The
+  # job above installs and runs the pull request's dependencies, so it stays
+  # read-only; this one runs none of them.
+  rendering-changes:
+    name: Publish rendering changes
+    needs: compare
+    if: always() && needs.compare.outputs.rendering-changes == 'true'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: rendering-changes
+          path: results/rendering-changes
+
+      - uses: ./.github/actions/publish-rendering-changes
+        with:
+          directory: results/rendering-changes
+          pull-request: ${{ github.event.pull_request.number }}
+          commit: ${{ github.event.pull_request.head.sha }}

@@ -60,12 +60,18 @@ jobs:
       - name: Summarize rendering changes
         run: node scripts/render-change-summary.ts --out /tmp/regen-comment.md
 
+      # Also before the baselines are overwritten: the report keeps a copy of
+      # the old ones to show next to the new renders.
+      - name: Stage rendering changes
+        run: node scripts/render-rendering-changes.ts --out results/rendering-changes
+
       - name: Regenerate pixel baselines
         run: pnpm baselines:update
 
       # The branch name is attacker-influenced text: pass it through the
       # environment, never interpolate it into the script.
       - name: Commit and push
+        id: push
         env:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
@@ -77,6 +83,7 @@ jobs:
           else
             git commit -m "chore: regenerate baselines"
             git push origin "HEAD:$HEAD_REF"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload diff images
@@ -92,6 +99,15 @@ jobs:
         with:
           header: baseline-regeneration
           path: /tmp/regen-comment.md
+
+      # Tied to the commit just pushed, the new head of the pull request: an
+      # artifact for an older commit is not shown once the head has moved.
+      - name: Publish rendering changes
+        uses: ./.github/actions/publish-rendering-changes
+        with:
+          directory: results/rendering-changes
+          pull-request: ${{ github.event.pull_request.number }}
+          commit: ${{ steps.push.outputs.sha || github.event.pull_request.head.sha }}
 
       # Remove the label so it can be re-added to trigger another regeneration.
       - name: Clear trigger label
