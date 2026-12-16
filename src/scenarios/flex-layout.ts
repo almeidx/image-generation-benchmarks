@@ -100,7 +100,7 @@ export const flexLayout: Scenario = {
 								display: "flex",
 								padding: "6px 14px",
 								borderRadius: 9999,
-								backgroundColor: "#e0e7ff",
+								backgroundColor: "#fde68a",
 								color: "#3730a3",
 								fontSize: 18,
 							},

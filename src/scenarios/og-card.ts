@@ -20,7 +20,7 @@ export const ogCard: Scenario = {
 		// flagship scenario stays renderable by every library (radial gradient
 		// support is exercised — and divergence surfaced — by the gradients
 		// scenario instead).
-		ctx.fillStyle = "rgba(99, 102, 241, 0.3)";
+		ctx.fillStyle = "rgba(236, 72, 153, 0.45)";
 		ctx.beginPath();
 		ctx.arc(1040, 120, 220, 0, Math.PI * 2);
 		ctx.fill();
@@ -78,7 +78,7 @@ export const ogCard: Scenario = {
 					width: 440,
 					height: 440,
 					borderRadius: 9999,
-					backgroundColor: "rgba(99, 102, 241, 0.3)",
+					backgroundColor: "rgba(236, 72, 153, 0.45)",
 				},
 			}),
 			el(
