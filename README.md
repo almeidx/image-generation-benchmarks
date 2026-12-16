@@ -68,7 +68,9 @@ runners differ too much from each other.
 
 - `bench.yml` (push to main, weekly): benchmarks every runtime and publishes the dashboard.
 - `pr-bench.yml` (pull requests): benchmarks base against head and comments the difference. A
-  regression fails the job; the `perf-accepted` label accepts it.
+  regression fails the job; the `perf-accepted` label accepts it. A render that no longer
+  matches its baseline also fails it, and is shown next to the baseline in the pull request's
+  Artifacts tab.
 - `perf-drift.yml` (weekly): benchmarks main against the commit in `baselines/perf-reference`
   and opens an issue on drift. Point the file at a newer commit to accept.
 - `regenerate-baselines.yml` (`regenerate-baselines` label on a PR): regenerates the baselines

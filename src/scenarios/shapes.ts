@@ -6,7 +6,7 @@ export const shapes: Scenario = {
 	name: "shapes",
 	description: "Rectangles, rounded rectangles, circles, translucent overlaps, borders",
 	width: 800,
-	height: 600,
+	height: 500,
 
 	canvas(ctx) {
 		ctx.fillStyle = "#f8fafc";
