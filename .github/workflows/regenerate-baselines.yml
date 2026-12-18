@@ -95,7 +95,7 @@ jobs:
           retention-days: 30
 
       - name: Comment with what changed
-        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        uses: marocchino/sticky-pull-request-comment@v4.0.2
         with:
           header: baseline-regeneration
           path: /tmp/regen-comment.md
