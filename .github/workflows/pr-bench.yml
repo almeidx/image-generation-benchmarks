@@ -130,7 +130,7 @@ jobs:
           printf '\n%s\n' "$note" >> /tmp/comment.md
 
       - name: Post sticky PR comment
-        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        uses: marocchino/sticky-pull-request-comment@v4.0.2
         with:
           header: benchmark-comparison
           path: /tmp/comment.md
