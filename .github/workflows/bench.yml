@@ -41,19 +41,19 @@ jobs:
       - name: Setup Node.js 26
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: 26.15.0
+          node-version: 26.15.1
           cache: pnpm
       - run: echo "NODE_26=$(command -v node)" >> "$GITHUB_ENV"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2.2.0
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
 
       - name: Setup Deno
         uses: denoland/setup-deno@v2.0.5
         with:
-          deno-version: v2.9.9
+          deno-version: v2.9.10
 
       # Bun and Deno install with their own package managers, as they do for a
       # user, so each gets its own checkout; the Node versions share pnpm's.
