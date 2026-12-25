@@ -142,7 +142,7 @@ jobs:
       # The site only uses relative URLs, so it works under the project path
       # GitHub Pages serves it from.
       - name: Upload site
-        uses: actions/upload-pages-artifact@v5.0.0
+        uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: site/public/
 
