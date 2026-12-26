@@ -30,7 +30,7 @@
 		"mitata": "1.0.34",
 		"pixelmatch": "8.0.0",
 		"pureimage": "0.5.0",
-		"satori": "0.64.3",
+		"satori": "0.67.1",
 		"skia-canvas": "4.0.2"
 	},
 	"devDependencies": {
