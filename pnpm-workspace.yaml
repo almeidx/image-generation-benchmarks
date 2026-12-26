@@ -1,2 +1,14 @@
 allowBuilds:
   canvas: true
+minimumReleaseAgeExclude:
+  - "@takumi-rs/core-darwin-arm64@2.24.1"
+  - "@takumi-rs/core-darwin-x64@2.24.1"
+  - "@takumi-rs/core-linux-arm64-gnu@2.24.1"
+  - "@takumi-rs/core-linux-arm64-musl@2.24.1"
+  - "@takumi-rs/core-linux-x64-gnu@2.24.1"
+  - "@takumi-rs/core-linux-x64-musl@2.24.1"
+  - "@takumi-rs/core-win32-arm64-msvc@2.24.1"
+  - "@takumi-rs/core-win32-x64-msvc@2.24.1"
+  - "@takumi-rs/core@2.24.1"
+  - "@takumi-rs/helpers@2.24.1"
+  - "@takumi-rs/wasm@2.24.1"
