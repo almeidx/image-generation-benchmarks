@@ -1,7 +1,8 @@
 import { buildImages, IMAGE_NAMES } from "../assets.ts";
 import type { Adapter } from "./types.ts";
 
-type TakumiFormat = "png" | "jpeg" | "webp" | "svg" | "raw";
+const formats = ["png", "jpeg", "webp", "svg", "raw"] as const;
+type TakumiFormat = (typeof formats)[number];
 
 interface SourceOptions {
 	width: number;
@@ -23,18 +24,17 @@ interface TakumiRenderer {
 }
 type TakumiRendererClass = new () => TakumiRenderer;
 
-function defineTakumiAdapter<F extends TakumiFormat>(spec: {
+function defineTakumiAdapter(spec: {
 	name: string;
 	/** npm package of the renderer. */
 	packageName: string;
-	formats: readonly F[];
 	importRenderer(): Promise<TakumiRendererClass>;
-}): Adapter<"declarative", F> {
+}): Adapter<"declarative", TakumiFormat> {
 	return {
 		name: spec.name,
 		kind: "declarative",
 		packages: [spec.packageName, "@takumi-rs/helpers"],
-		formats: spec.formats,
+		formats,
 
 		async import() {
 			const Renderer = await spec.importRenderer();
@@ -73,19 +73,13 @@ function defineTakumiAdapter<F extends TakumiFormat>(spec: {
 export const takumiAdapter = defineTakumiAdapter({
 	name: "takumi",
 	packageName: "@takumi-rs/core",
-	formats: ["png", "jpeg", "webp", "svg", "raw"],
 	importRenderer: async () => (await import("@takumi-rs/core")).Renderer as unknown as TakumiRendererClass,
 });
 
-/**
- * Takumi compiled to WebAssembly, for where a native addon cannot load (edge
- * runtimes, browsers). Its WebP encoder is lossless only and ignores
- * `quality`, so WebP is left out: it could not use the shared encode settings.
- */
+/** Takumi compiled to WebAssembly, for where a native addon cannot load (edge runtimes, browsers). */
 export const takumiWasmAdapter = defineTakumiAdapter({
 	name: "takumi-wasm",
 	packageName: "@takumi-rs/wasm",
-	formats: ["png", "jpeg", "svg", "raw"],
 	// The `node` entry reads the .wasm file next to it and instantiates it on import.
 	importRenderer: async () => (await import("@takumi-rs/wasm/node")).Renderer as unknown as TakumiRendererClass,
 });
