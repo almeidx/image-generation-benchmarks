@@ -25,12 +25,12 @@
 		"@takumi-rs/helpers": "2.26.1",
 		"@takumi-rs/wasm": "2.26.1",
 		"canvas": "3.2.5",
-		"canvaskit-wasm": "0.42.0",
+		"canvaskit-wasm": "0.43.1",
 		"fast-png": "8.0.0",
 		"mitata": "1.0.34",
 		"pixelmatch": "8.0.0",
 		"pureimage": "0.5.0",
-		"satori": "0.67.1",
+		"satori": "0.67.2",
 		"skia-canvas": "4.0.2"
 	},
 	"devDependencies": {
